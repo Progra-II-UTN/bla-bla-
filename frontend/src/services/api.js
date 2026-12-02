@@ -30,6 +30,8 @@ export async function api(path, options = {}) {
     }
     throw new Error(`No se pudo completar la operación (HTTP ${response.status}). Comprueba la terminal del backend.`);
   }
-  if (!data) throw new Error('El servidor devolvió una respuesta inesperada. Comprueba que el backend esté iniciado en el puerto 3001.');
+  if (data === null && body.trim() !== 'null') {
+    throw new Error('El servidor devolvió una respuesta inesperada. Comprueba que el backend esté iniciado en el puerto 3001.');
+  }
   return data;
 }
