@@ -31,7 +31,8 @@ import { DOCUMENT_TYPES, SCHOLARSHIP_TYPES } from '../src/validators/inputValida
 
 test('Separates socioeconomic document from common loan documents', () => {
   assert.equal(DOCUMENT_TYPES.includes('student_identification'), true);
-  assert.equal(DOCUMENT_TYPES.includes('guarantor_identification'), true);
+  assert.equal(DOCUMENT_TYPES.includes('guarantor'), true);
+  assert.equal(DOCUMENT_TYPES.includes('guarantor_identification'), false);
   assert.equal(DOCUMENT_TYPES.includes('socioeconomic_support'), true);
   assert.deepEqual(SCHOLARSHIP_TYPES, ['scholarship', 'nonScholarship']);
 });

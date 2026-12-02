@@ -76,15 +76,11 @@ export function HowItWorks() {
           <span className="document-origin">PDF independiente</span>
         </div>
         <div className="document-entry">
-          <div><span className="document-kind">DOCUMENTO 04 · OBLIGATORIO</span><h3>Compromiso de la persona garante</h3><p>Se requiere al menos una persona garante. Completa el formulario digitalmente o a mano. Si se llena a mano, debe escanearse.</p></div>
+          <div><span className="document-kind">DOCUMENTO 04 · OBLIGATORIO</span><h3>Compromiso de la persona garante</h3><p>Se requiere al menos una persona garante. Completá y firmá el formulario digitalmente o a mano; si es a mano, escanealo. Adjuntá ambos lados de su identificación vigente al final del mismo PDF.</p></div>
           <TemplateLink href={templates.guarantor} description="compromiso de la persona garante" />
         </div>
-        <div className="document-entry">
-          <div><span className="document-kind">DOCUMENTO 05 · OBLIGATORIO</span><h3>Identificación de la persona garante</h3><p>Adjunta ambos lados de su documento de identificación vigente en un PDF independiente del compromiso firmado.</p></div>
-          <span className="document-origin">PDF independiente</span>
-        </div>
         {!hasScholarship && <div className="document-entry">
-          <div><span className="document-kind">DOCUMENTO 06 · SEGÚN CORRESPONDA</span><h3>Respaldos socioeconómicos</h3><p>Consulta los requisitos y reúne los comprobantes de ingresos y situación familiar aplicables a tu caso en un único PDF.</p></div>
+          <div><span className="document-kind">DOCUMENTO 05 · SEGÚN CORRESPONDA</span><h3>Respaldos socioeconómicos</h3><p>Consulta los requisitos y reúne los comprobantes de ingresos y situación familiar aplicables a tu caso en un único PDF.</p></div>
           <TemplateLink href={templates.socioeconomic} description="requisitos de respaldos socioeconómicos" label="Ver requisitos" />
         </div>}
       </div>

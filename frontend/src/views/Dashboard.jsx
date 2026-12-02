@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../controllers/useAuth';
 import { useApplications } from '../controllers/useApplications';
 import { getDocuments } from '../models/applicationModel';
-import { getMessages } from '../models/portalModel';
+import { getSupportTickets } from '../models/supportModel';
 import { applicationStatus, requiredDocuments } from '../models/loanLabels';
 import '../styles/loan.css';
 
@@ -24,10 +24,10 @@ export default function Dashboard() {
   useEffect(() => {
     if (!student || !last?.id) return undefined;
     let active = true;
-    Promise.all([getDocuments(last.id), getMessages(last.id)]).then(([files, messages]) => {
+    Promise.all([getDocuments(last.id), getSupportTickets()]).then(([files, tickets]) => {
       if (!active) return;
       setDocuments(files);
-      setReply([...messages].reverse().find(item => item.authorRole !== 'student') || null);
+      setReply(tickets[0] || null);
     }).catch(() => {});
     return () => { active = false; };
   }, [last?.id, student]);
@@ -53,12 +53,12 @@ export default function Dashboard() {
           <p>{next.text}</p>
           <Link className="simple-link" to={next.path}>{next.label}</Link>
         </div>
-        {reply && <div className="space-reply"><p className="micro">MENSAJE DE SUPERVISIÓN</p><p>{reply.text.length > 180 ? `${reply.text.slice(0, 180)}…` : reply.text}</p><Link className="simple-link" to="/app/messages">Responder</Link></div>}
+        {reply && <div className="space-reply"><p className="micro">ÚLTIMA CONVERSACIÓN</p><p>{reply.subject}</p><Link className="simple-link" to="/app/support">Ir a ayuda y soporte</Link></div>}
       </>}
       {loading && <p className="note">Consultando tu solicitud...</p>}
     </> : <div className="space-next">
       <p>{profile?.role === 'technician' ? 'Consultá los problemas reportados.' : 'Consultá las solicitudes y comunicaciones pendientes.'}</p>
-      <Link className="simple-link" to={profile?.role === 'technician' ? '/app/incidents' : '/app/applications'}>Ir a gestiones</Link>
+      <Link className="simple-link" to={profile?.role === 'technician' ? '/app/profile' : '/app/applications'}>Ir a gestiones</Link>
     </div>}
   </div>;
 }

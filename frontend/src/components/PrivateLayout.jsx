@@ -10,26 +10,23 @@ const navigation = {
     { path: '/app', title: 'Inicio' },
     { path: '/app/presentar', title: 'Mis documentos' },
     { path: '/app/applications', title: 'Seguimiento' },
-    { path: '/app/messages', title: 'Mensajes' },
-    { path: '/app/incidents', title: 'Reportar problema' },
+    { path: '/app/support', title: 'Ayuda y soporte' },
     { path: '/app/profile', title: 'Mi perfil' }
   ],
   administrator: [
     { path: '/app', title: 'Inicio' },
     { path: '/app/applications', title: 'Solicitudes' },
-    { path: '/app/messages', title: 'Mensajes' },
-    { path: '/app/incidents', title: 'Reportes' },
+    { path: '/app/support', title: 'Ayuda y soporte' },
     { path: '/app/profile', title: 'Mi perfil' }
   ],
   supervisor: [
     { path: '/app', title: 'Inicio' },
     { path: '/app/applications', title: 'Solicitudes' },
-    { path: '/app/messages', title: 'Mensajes' },
-    { path: '/app/incidents', title: 'Reportes' },
+    { path: '/app/support', title: 'Ayuda y soporte' },
     { path: '/app/profile', title: 'Mi perfil' }
   ],
   delivery: [{ path: '/app', title: 'Inicio' }, { path: '/app/deliveries', title: 'Entregas y devoluciones' }, { path: '/app/profile', title: 'Mi perfil' }],
-  technician: [{ path: '/app', title: 'Inicio' }, { path: '/app/incidents', title: 'Reportes' }, { path: '/app/profile', title: 'Mi perfil' }]
+  technician: [{ path: '/app', title: 'Inicio' }, { path: '/app/profile', title: 'Mi perfil' }]
 };
 
 function VerifyEmail({ user, refreshSession }) {

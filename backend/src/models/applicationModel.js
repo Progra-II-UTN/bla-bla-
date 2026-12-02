@@ -45,7 +45,7 @@ export async function submitApplication(userId, applicationId) {
 
     const uploaded = await transaction.get(documents);
     const provided = new Set(uploaded.docs.map(document => document.data().type));
-    const required = ['enrollment', 'application', 'student_identification', 'guarantor', 'guarantor_identification'];
+    const required = ['enrollment', 'application', 'student_identification', 'guarantor'];
     if (application.data().scholarshipType === 'nonScholarship') required.push('socioeconomic_support');
     if (required.some(type => !provided.has(type))) {
       throw Object.assign(new Error('Upload all required PDF documents before submitting.'), { status: 400 });

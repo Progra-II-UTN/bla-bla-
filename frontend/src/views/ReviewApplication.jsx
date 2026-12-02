@@ -72,7 +72,7 @@ export default function ReviewApplication() {
         })}
       </div>
       <div className="space-next"><p>Para solicitar aclaraciones, escribile al estudiante en su conversación.</p>
-        <Link className="simple-link" to={`/app/messages?application=${encodeURIComponent(id)}`}>Abrir mensajes</Link></div>
+        <Link className="simple-link" to="/app/support">Ayuda y soporte</Link></div>
     </>}
   </div>;
 }

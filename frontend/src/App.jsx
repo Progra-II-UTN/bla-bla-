@@ -9,8 +9,7 @@ import Profile from './views/Profile';
 import Dashboard from './views/Dashboard';
 import Applications from './views/Applications';
 import Documents from './views/Documents';
-import Messages from './views/Messages';
-import Incidents from './views/Incidents';
+import Support from './views/Support';
 import ReviewApplication from './views/ReviewApplication';
 import Placeholder from './views/Placeholder';
 import ScrollToTop from './components/ScrollToTop';
@@ -57,8 +56,9 @@ function Application() {
         <Route path="new" element={<RoleOnly roles={['student']}><Documents /></RoleOnly>} />
         <Route path="documents" element={<RoleOnly roles={['student']}><Documents /></RoleOnly>} />
         <Route path="review/:id" element={<RoleOnly roles={['supervisor','administrator']}><ReviewApplication /></RoleOnly>} />
-        <Route path="incidents" element={<RoleOnly roles={['student','technician','supervisor','administrator']}><Incidents /></RoleOnly>} />
-        <Route path="messages" element={<RoleOnly roles={['student','supervisor','administrator']}><Messages /></RoleOnly>} />
+        <Route path="support" element={<RoleOnly roles={['student','supervisor','administrator']}><Support /></RoleOnly>} />
+        <Route path="incidents" element={<Navigate to="/app/support" replace />} />
+        <Route path="messages" element={<Navigate to="/app/support" replace />} />
         <Route path="inventory" element={<RoleOnly roles={['administrator']}><Placeholder title="Inventario." description="Aquí se administrarán los activos y sus características." /></RoleOnly>} />
         <Route path="deliveries" element={<RoleOnly roles={['delivery']}><Placeholder title="Entregas." description="Aquí se registrarán la entrega, revisión y devolución de activos." /></RoleOnly>} />
       </Route>

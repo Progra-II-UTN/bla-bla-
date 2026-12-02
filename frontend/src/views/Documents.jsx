@@ -149,7 +149,7 @@ export default function Documents() {
           {!complete && <span>Completá los archivos pendientes para continuar.</span>}
         </> : <>
           <p>Los documentos enviados solo podrán modificarse con autorización de la supervisión.</p>
-          <Link className="simple-link" to="/app/messages">Solicitar una corrección</Link>
+          <Link className="simple-link" to="/app/support">Solicitar una corrección</Link>
         </>}
       </div>
     </>}

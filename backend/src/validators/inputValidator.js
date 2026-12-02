@@ -1,5 +1,5 @@
 export const ROLES = ['student', 'administrator', 'supervisor', 'delivery', 'technician'];
-export const DOCUMENT_TYPES = ['enrollment', 'application', 'student_identification', 'guarantor', 'guarantor_identification', 'socioeconomic_support'];
+export const DOCUMENT_TYPES = ['enrollment', 'application', 'student_identification', 'guarantor', 'socioeconomic_support'];
 export const SCHOLARSHIP_TYPES = ['scholarship', 'nonScholarship'];
 
 export function isInstitutionalEmail(email = '') {

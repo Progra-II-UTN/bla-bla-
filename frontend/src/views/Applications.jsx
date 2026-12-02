@@ -32,9 +32,9 @@ export default function Applications() {
         <Link className="simple-link" to={student
           ? application.status === 'pending_documents' || (application.correctionTypes || []).length
             ? `/app/presentar?application=${encodeURIComponent(application.id)}`
-            : `/app/messages?application=${encodeURIComponent(application.id)}`
+            : '/app/support'
           : `/app/review/${encodeURIComponent(application.id)}`}>{student
-            ? application.status === 'pending_documents' ? 'Completar' : (application.correctionTypes || []).length ? 'Corregir' : 'Escribir'
+            ? application.status === 'pending_documents' ? 'Completar' : (application.correctionTypes || []).length ? 'Corregir' : 'Ayuda'
             : 'Revisar'}</Link>
       </div>)}
     </div>
