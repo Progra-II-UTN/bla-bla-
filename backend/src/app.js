@@ -5,6 +5,8 @@ import academicRoutes from './routes/academicRoutes.js';
 import applicationRoutes from './routes/applicationRoutes.js';
 import documentRoutes from './routes/documentRoutes.js';
 import templateRoutes from './routes/templateRoutes.js';
+import messageRoutes from './routes/messageRoutes.js';
+import incidentRoutes from './routes/incidentRoutes.js';
 
 const app = express();
 app.use(cors({ origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173' }));
@@ -16,6 +18,8 @@ app.use('/api/academic', academicRoutes);
 app.use('/api/applications', applicationRoutes);
 app.use('/api/documents', documentRoutes);
 app.use('/api/templates', templateRoutes);
+app.use('/api/messages', messageRoutes);
+app.use('/api/incidents', incidentRoutes);
 app.use((_request, response) => response.status(404).json({ message: 'Route not found.' }));
 app.use((error, _request, response, _next) => {
   if (error.code === 'LIMIT_FILE_SIZE') return response.status(413).json({ message: 'The PDF is larger than 8 MB.' });

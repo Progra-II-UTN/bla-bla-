@@ -1,22 +1,42 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../controllers/useAuth';
 import { useApplications } from '../controllers/useApplications';
+import { applicationStatus } from '../models/loanLabels';
+import '../styles/loan.css';
+
+function timestamp(item) {
+  const seconds = item.submittedAt?.seconds ?? item.submittedAt?._seconds ?? item.createdAt?.seconds ?? item.createdAt?._seconds;
+  return seconds ? new Date(seconds * 1000).toLocaleDateString('es-CR') : '';
+}
 
 export default function Applications() {
   const { profile } = useAuth();
-  const { applications, error } = useApplications();
-  return <><p className="micro">GESTIÓN DE PRÉSTAMOS</p><h1>Solicitudes.</h1>
-    <p className="secondary-text">Registro de solicitudes creadas desde la plataforma.</p>
-    {profile.role === 'student' && <Link className="simple-link" to="/app/new">Crear solicitud</Link>}
-    {error && <p role="alert" className="error mt-4">{error}</p>}
-    <div className="table-responsive mt-4"><table className="clean-table"><thead><tr><th>Solicitud</th><th>Tipo</th><th>Estado</th></tr></thead>
-      <tbody>{applications.map(application => <tr key={application.id}>
-        <td>{application.id.slice(0, 9)}...</td>
-        <td>{application.deviceType}</td>
-        <td>{application.status?.replaceAll('_', ' ')}</td>
-      </tr>)}
-      {!applications.length && <tr><td colSpan="3" className="text-muted">No hay solicitudes para mostrar.</td></tr>}</tbody>
-    </table></div>
-    <p className="note">La revisión, asignación y entrega se integrarán en la siguiente etapa.</p>
-  </>;
+  const { applications, error, loading } = useApplications();
+  const student = profile?.role === 'student';
+  const ordered = [...applications].reverse();
+
+  return <div className="loan-flow student-space">
+    <p className="micro">SEGUIMIENTO</p>
+    <h1>{student ? 'Mis solicitudes.' : 'Solicitudes recibidas.'}</h1>
+    <p className="secondary-text">{student ? 'Consultá el avance de tu trámite.' : 'Consultá y revisá los expedientes enviados.'}</p>
+    {loading && <p className="note">Cargando...</p>}
+    {error && <p role="alert" className="error">{error}</p>}
+    {!loading && !error && !ordered.length && <div className="space-next"><p>Todavía no hay solicitudes.</p><Link className="simple-link" to="/app/presentar">Subir documentos</Link></div>}
+    <div className="space-list">
+      {ordered.map((application, index) => <div className="space-request" key={application.id}>
+        <div>
+          <strong>{student ? `Solicitud ${ordered.length - index}` : application.applicantName || 'Solicitud de préstamo'}</strong>
+          <small>{timestamp(application) || 'En preparación'}</small>
+        </div>
+        <span>{applicationStatus(application.status)}</span>
+        <Link className="simple-link" to={student
+          ? application.status === 'pending_documents' || (application.correctionTypes || []).length
+            ? `/app/presentar?application=${encodeURIComponent(application.id)}`
+            : `/app/messages?application=${encodeURIComponent(application.id)}`
+          : `/app/review/${encodeURIComponent(application.id)}`}>{student
+            ? application.status === 'pending_documents' ? 'Completar' : (application.correctionTypes || []).length ? 'Corregir' : 'Escribir'
+            : 'Revisar'}</Link>
+      </div>)}
+    </div>
+  </div>;
 }

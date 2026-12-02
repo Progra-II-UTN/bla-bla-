@@ -8,24 +8,21 @@ import { Login, Register } from './views/Access';
 import Profile from './views/Profile';
 import Dashboard from './views/Dashboard';
 import Applications from './views/Applications';
-import NewApplication from './views/NewApplication';
 import Documents from './views/Documents';
+import Messages from './views/Messages';
+import Incidents from './views/Incidents';
+import ReviewApplication from './views/ReviewApplication';
 import Placeholder from './views/Placeholder';
 import ScrollToTop from './components/ScrollToTop';
 
 function CreateProfile() {
   const { user, profile, profileError, loading } = useAuth();
   if (loading) return <main className="container-width section">Comprobando sesión...</main>;
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to="/" replace />;
   if (!user.emailVerified) return <Navigate to="/app" replace />;
   if (profileError) return <main className="container-width section"><p role="alert">{profileError}</p></main>;
   if (profile && (profile.role !== 'student' || profile.scholarshipType)) return <Navigate to="/app" replace />;
-  return <main className="onboarding-screen">
-    <div className="container-width onboarding-content">
-      <Link className="onboarding-back" to="/">Volver al inicio</Link>
-      <Profile />
-    </div>
-  </main>;
+  return <main className="onboarding-screen"><div className="container-width onboarding-content"><Link to="/" className="onboarding-back">Volver al inicio</Link><Profile /></div></main>;
 }
 
 function RoleOnly({ roles, children }) {
@@ -56,9 +53,12 @@ function Application() {
         <Route index element={<Dashboard />} />
         <Route path="profile" element={<Profile />} />
         <Route path="applications" element={<RoleOnly roles={['student','supervisor','administrator']}><Applications /></RoleOnly>} />
-        <Route path="new" element={<RoleOnly roles={['student']}><NewApplication /></RoleOnly>} />
+        <Route path="presentar" element={<RoleOnly roles={['student']}><Documents /></RoleOnly>} />
+        <Route path="new" element={<RoleOnly roles={['student']}><Documents /></RoleOnly>} />
         <Route path="documents" element={<RoleOnly roles={['student']}><Documents /></RoleOnly>} />
-        <Route path="incidents" element={<RoleOnly roles={['student','technician']}><Placeholder title="Incidencias." description="El reporte, la asignación de técnicos y la bitácora aún no están implementados." /></RoleOnly>} />
+        <Route path="review/:id" element={<RoleOnly roles={['supervisor','administrator']}><ReviewApplication /></RoleOnly>} />
+        <Route path="incidents" element={<RoleOnly roles={['student','technician','supervisor','administrator']}><Incidents /></RoleOnly>} />
+        <Route path="messages" element={<RoleOnly roles={['student','supervisor','administrator']}><Messages /></RoleOnly>} />
         <Route path="inventory" element={<RoleOnly roles={['administrator']}><Placeholder title="Inventario." description="Aquí se administrarán los activos y sus características." /></RoleOnly>} />
         <Route path="deliveries" element={<RoleOnly roles={['delivery']}><Placeholder title="Entregas." description="Aquí se registrarán la entrega, revisión y devolución de activos." /></RoleOnly>} />
       </Route>
