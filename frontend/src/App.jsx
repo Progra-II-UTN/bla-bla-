@@ -1,0 +1,74 @@
+import { BrowserRouter, Routes, Route, Navigate, useLocation, Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { AuthProvider, useAuth } from './controllers/useAuth';
+import PrivateLayout from './components/PrivateLayout';
+import Home from './views/Home';
+import { HowItWorks, About } from './views/Information';
+import { Login, Register } from './views/Access';
+import Profile from './views/Profile';
+import Dashboard from './views/Dashboard';
+import Applications from './views/Applications';
+import NewApplication from './views/NewApplication';
+import Documents from './views/Documents';
+import Placeholder from './views/Placeholder';
+import ScrollToTop from './components/ScrollToTop';
+
+function CreateProfile() {
+  const { user, profile, profileError, loading } = useAuth();
+  if (loading) return <main className="container-width section">Comprobando sesión...</main>;
+  if (!user) return <Navigate to="/login" replace />;
+  if (!user.emailVerified) return <Navigate to="/app" replace />;
+  if (profileError) return <main className="container-width section"><p role="alert">{profileError}</p></main>;
+  if (profile && (profile.role !== 'student' || profile.scholarshipType)) return <Navigate to="/app" replace />;
+  return <main className="onboarding-screen">
+    <div className="container-width onboarding-content">
+      <Link className="onboarding-back" to="/">Volver al inicio</Link>
+      <Profile />
+    </div>
+  </main>;
+}
+
+function RoleOnly({ roles, children }) {
+  const { profile } = useAuth();
+  return roles.includes(profile?.role) ? children : <Navigate to="/app" replace />;
+}
+
+function Application() {
+  const location = useLocation();
+  const isAccess = location.pathname === '/login' || location.pathname === '/register';
+  const [previousPage, setPreviousPage] = useState({ pathname: '/' });
+
+  useEffect(() => {
+    if (!isAccess) setPreviousPage(location);
+  }, [isAccess, location]);
+
+  const publicPages = ['/', '/how-it-works', '/about'];
+  const fallback = publicPages.includes(previousPage.pathname) ? previousPage : { pathname: '/' };
+  const background = isAccess ? location.state?.backgroundLocation || fallback : location;
+
+  return <>
+    <Routes location={background}>
+      <Route path="/" element={<Home />} />
+      <Route path="/how-it-works" element={<HowItWorks />} />
+      <Route path="/about" element={<About />} />
+      <Route path="/create-profile" element={<CreateProfile />} />
+      <Route path="/app" element={<PrivateLayout />}>
+        <Route index element={<Dashboard />} />
+        <Route path="profile" element={<Profile />} />
+        <Route path="applications" element={<RoleOnly roles={['student','supervisor','administrator']}><Applications /></RoleOnly>} />
+        <Route path="new" element={<RoleOnly roles={['student']}><NewApplication /></RoleOnly>} />
+        <Route path="documents" element={<RoleOnly roles={['student']}><Documents /></RoleOnly>} />
+        <Route path="incidents" element={<RoleOnly roles={['student','technician']}><Placeholder title="Incidencias." description="El reporte, la asignación de técnicos y la bitácora aún no están implementados." /></RoleOnly>} />
+        <Route path="inventory" element={<RoleOnly roles={['administrator']}><Placeholder title="Inventario." description="Aquí se administrarán los activos y sus características." /></RoleOnly>} />
+        <Route path="deliveries" element={<RoleOnly roles={['delivery']}><Placeholder title="Entregas." description="Aquí se registrarán la entrega, revisión y devolución de activos." /></RoleOnly>} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+    {location.pathname === '/login' && <Login backgroundLocation={background} />}
+    {location.pathname === '/register' && <Register backgroundLocation={background} />}
+  </>;
+}
+
+export default function App() {
+  return <BrowserRouter><ScrollToTop /><AuthProvider><Application /></AuthProvider></BrowserRouter>;
+}
