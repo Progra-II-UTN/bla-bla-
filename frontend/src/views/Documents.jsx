@@ -92,15 +92,15 @@ export default function Documents() {
     try {
       await submitApplication(applicationId);
       await refreshProfile();
-      navigate('/app/applications');
+      navigate('/app');
     } catch (e) { setError(e.message); }
     finally { setBusy(''); }
   }
 
   return <div className="loan-flow student-space">
-    <p className="micro">DOCUMENTACIÓN</p>
-    <h1>Mis documentos.</h1>
-    <p className="secondary-text">Subí los PDF necesarios para presentar tu solicitud.</p>
+    <p className="micro">PRÉSTAMO DE EQUIPO</p>
+    <h1>Mi solicitud.</h1>
+    <p className="secondary-text">Adjuntá tus archivos en formato PDF.</p>
     {loading && <p className="note" role="status">Cargando...</p>}
     {!loading && <>
       {applications.length > 1 && <label className="space-select-label">Solicitud
@@ -113,7 +113,7 @@ export default function Documents() {
         </select>
       </label>}
       <div className="space-progress">
-        <span>{draft ? 'Por completar' : applicationStatus(application?.status)}</span>
+        <span>Documentos</span>
         <strong>{received} de {items.length} archivos</strong>
       </div>
       <div className="space-progress-line"><span style={{ width: `${items.length ? received / items.length * 100 : 0}%` }}/></div>
@@ -146,11 +146,8 @@ export default function Documents() {
       <div className="space-footer-action">
         {draft ? <>
           <button className="primary-button" type="button" disabled={!complete || Boolean(busy)} onClick={send}>{busy === 'submit' ? 'Enviando...' : 'Enviar solicitud'}</button>
-          {!complete && <span>Completá los archivos pendientes para continuar.</span>}
-        </> : <>
-          <p>Los documentos enviados solo podrán modificarse con autorización de la supervisión.</p>
-          <Link className="simple-link" to="/app/support">Solicitar una corrección</Link>
-        </>}
+          {!complete && <span>Disponible al adjuntar todos los archivos.</span>}
+        </> : <p>Los archivos quedan protegidos. Si se solicita una corrección, se habilitará el documento correspondiente.</p>}
       </div>
     </>}
   </div>;

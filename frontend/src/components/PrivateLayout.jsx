@@ -7,9 +7,8 @@ import Brand from './Brand';
 
 const navigation = {
   student: [
-    { path: '/app', title: 'Inicio' },
-    { path: '/app/presentar', title: 'Mis documentos' },
-    { path: '/app/applications', title: 'Seguimiento' },
+    { path: '/app', title: 'Resumen' },
+    { path: '/app/presentar', title: 'Mi solicitud' },
     { path: '/app/support', title: 'Ayuda y soporte' },
     { path: '/app/profile', title: 'Mi perfil' }
   ],
@@ -88,8 +87,7 @@ export default function PrivateLayout() {
   return <div className="private-layout">
     <aside className="sidebar">
       <Link to="/" className="no-underline"><Brand /></Link>
-      <p className="micro mt-5">MI ESPACIO</p>
-      <nav aria-label="Menú del portal">
+      <nav className="portal-navigation" aria-label="Menú del portal">
         {(navigation[profile.role] || navigation.student).map(item =>
           <NavLink key={item.path} end={item.path === '/app'} to={item.path}>{item.title}</NavLink>
         )}
