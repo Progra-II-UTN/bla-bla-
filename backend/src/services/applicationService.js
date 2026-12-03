@@ -1,17 +1,32 @@
-import { saveApplication, getApplications, submitApplication } from '../models/applicationModel.js';
+import { saveApplication,getApplications,submitApplication,getApplication,latestDocuments,requiredDocumentTypes } from '../models/applicationModel.js';
+import { getDocuments } from '../models/documentModel.js';
 import { SCHOLARSHIP_TYPES } from '../validators/inputValidator.js';
-
-export function listApplications(role, userId) {
-  return getApplications(role, userId);
+import { academicContext } from './academicContext.js';
+import { readBuffer,validateDocument } from './pdfValidationService.js';
+import { issue,validationError } from '../validators/academicDocumentRules.js';
+const fail=(message,status)=>Object.assign(new Error(message),{status});
+export function listApplications(role,userId){return getApplications(role,userId);}
+export async function createApplication(user,_input,profile){
+  if(!SCHOLARSHIP_TYPES.includes(profile?.scholarshipType))throw fail('Selecciona tu condición de beca en el perfil.',400);
+  const {period,record}=await academicContext(user,profile.scholarshipType);
+  return saveApplication(user.uid,{scholarshipType:profile.scholarshipType,periodId:period.id,academicTerm:period.academicTerm,applicantName:record.fullName,studentNumber:record.studentNumber});
 }
-
-export function createApplication(userId, _input, profile) {
-  if (!SCHOLARSHIP_TYPES.includes(profile?.scholarshipType)) {
-    throw Object.assign(new Error('Select your scholarship status in your profile.'), { status: 400 });
+export async function submitLoanApplication(user,applicationId){
+  const snapshot=await getApplication(applicationId);
+  if(!snapshot.exists||snapshot.data().userId!==user.uid)throw fail('Solicitud no encontrada.',404);
+  const application=snapshot.data();
+  if(application.status!=='pending_documents')throw fail('Esta solicitud ya fue enviada.',409);
+  const context=await academicContext(user,application.scholarshipType,application.periodId);
+  const latest=latestDocuments(await getDocuments(applicationId));
+  const required=requiredDocumentTypes(application.scholarshipType);const expected={},validations={},errors=[];
+  for(const type of required){const doc=latest.get(type);if(!doc||doc.periodId!==context.period.id||!['validated','manual_review'].includes(doc.validation?.status))errors.push(issue(type,'document_missing','Adjunta o vuelve a adjuntar todos los documentos requeridos para validar esta convocatoria.'));else expected[type]=doc.id;}
+  if(errors.length)throw validationError(errors,400);
+  // Revalidate against current R2 data rather than trusting the earlier result.
+  for(const type of required){
+    const doc=latest.get(type);let buffer;
+    try{buffer=await readBuffer(doc.key);}catch{throw fail('No pudimos consultar uno de los documentos guardados. Intenta nuevamente más tarde.',503);}
+    try{validations[type]=await validateDocument({buffer,originalname:doc.fileName},type,context,application.scholarshipType);}catch(e){if(e.issues){errors.push(...e.issues.map(x=>({...x,documentType:type})));}else throw e;}
   }
-  return saveApplication(userId, { scholarshipType: profile.scholarshipType });
-}
-
-export function submitLoanApplication(userId, applicationId) {
-  return submitApplication(userId, applicationId);
+  if(errors.length)throw validationError(errors);
+  return submitApplication(user.uid,applicationId,expected,context.period,validations);
 }

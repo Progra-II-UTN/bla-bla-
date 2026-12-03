@@ -1,11 +1,33 @@
-import { readFile } from 'node:fs/promises';
 import { readJson } from '../config/r2.js';
+import { isInstitutionalEmail } from '../validators/inputValidator.js';
 
-export async function findAcademicRecord(email) {
-  const source = process.env.ACADEMIC_DATA_SOURCE || 'local';
-  const records = source === 'r2'
-    ? await readJson(process.env.ACADEMIC_JSON_KEY || 'simulation/academic-records.json')
-    : JSON.parse(await readFile(new URL('../../sample-data/academic-records.json', import.meta.url), 'utf8'));
-  if (!Array.isArray(records)) throw new Error('Academic source must be a JSON array.');
-  return records.find(record => record.email?.toLowerCase() === email.toLowerCase()) || null;
+export function academicUnavailable() {
+  return Object.assign(new Error('No pudimos consultar la información académica. Intenta nuevamente más tarde.'), { status: 503 });
+}
+export async function academicJson(key) {
+  try { return await readJson(key); } catch { throw academicUnavailable(); }
+}
+export async function findAcademicRecord(email = '', uid = '') {
+  if (!isInstitutionalEmail(email)) return null;
+  const records = await academicJson(process.env.ACADEMIC_JSON_KEY || 'simulation/academic-records.json');
+  if (!Array.isArray(records)) throw academicUnavailable();
+  const matches = records.filter(r => r.email?.trim().toLowerCase() === email.trim().toLowerCase());
+  if (matches.length > 1) throw academicUnavailable();
+  const record = matches[0];
+  if (!record) return null;
+  // Reserved non-real student numbers may be used only by explicitly authorized Firebase UIDs.
+  if (/^00000000[3-8]$/.test(String(record.studentNumber))) {
+    let bindings;
+    try { bindings = JSON.parse(process.env.ACADEMIC_TEST_ACCOUNT_BINDINGS || '{}'); } catch { throw academicUnavailable(); }
+    if (!uid || bindings[record.studentNumber] !== uid) return null;
+  }
+  return record;
+}
+export async function getAcademicConfiguration() {
+  const [catalog, calendar] = await Promise.all([
+    academicJson(process.env.ACADEMIC_PROGRAMS_KEY || 'simulation/academic-programs.json'),
+    academicJson(process.env.APPLICATION_PERIODS_KEY || 'simulation/application-periods.json')
+  ]);
+  if (!Array.isArray(catalog?.programs) || !Array.isArray(calendar?.periods) || !Array.isArray(calendar?.academicTerms)) throw academicUnavailable();
+  return { catalog, calendar };
 }

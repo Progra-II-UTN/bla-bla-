@@ -1,9 +1,10 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import Brand from './Brand';
 import { useAuth } from '../controllers/useAuth';
 
 export default function Header() {
   const { user } = useAuth();
+  const location = useLocation();
   return <header className="header">
     <div className="container-width d-flex align-items-center justify-content-between">
       <Link to="/" className="no-underline"><Brand /></Link>
@@ -11,7 +12,7 @@ export default function Header() {
         <Link to="/">Inicio</Link>
         <Link to="/how-it-works">Proceso</Link>
         <Link to="/about">Nosotros</Link>
-        <Link to={user ? '/app' : '/login'} className="nav-login">
+        <Link to={user ? '/app' : '/login'} state={user ? undefined : { backgroundLocation: location }} className="nav-login">
           {user ? 'Mi espacio' : 'Acceder'}
         </Link>
       </nav>
