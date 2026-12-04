@@ -4,6 +4,8 @@ export const requiredDocuments = [
   ['student_identification', 'Identificación del estudiante'],
   ['guarantor', 'Compromiso de la persona garante']
 ];
+const fileCodes=new Set(['invalid_pdf','empty_pdf','password_pdf','unreadable_pdf','too_many_pages','file_too_large','wrong_document','template_pages','template_geometry','template_content','template_layout','template_fields']);
+const relevant=(type,item)=>item?.status==='rejected'&&(item.issues||[]).some(i=>['enrollment','application'].includes(type)||fileCodes.has(i.code));
 const bad = new Set(['invalid', 'validation_failed', 'rejected', 'correction_required', 'requires_correction']);
 const received = new Set(['pending_review', 'received', 'accepted', 'approved', 'valid']);
 export function timestamp(value) {
@@ -21,7 +23,8 @@ export function documentProgress(application, documents) {
   const rows = required.map(([type,label])=> {
     const doc=newest.get(type);const status=doc?.status;
     const accepted=['validated','manual_review'].includes(doc?.validation?.status);
-    return {type,label,state:bad.has(status)||(doc&&!accepted)?'incorrect':received.has(status)&&accepted?'received':'missing'};
+    const rejected=relevant(type,application.documentRejections?.[type]);
+    return {type,label,state:rejected&&application.documentRejections[type].requiresReplacement?'incorrect':received.has(status)&&accepted?'received':bad.has(status)||(doc&&!accepted)||rejected?'incorrect':'missing'};
   });
   return {rows, total:rows.length, count:rows.filter(r=>r.state==='received').length};
 }

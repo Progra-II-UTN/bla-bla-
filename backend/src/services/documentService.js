@@ -5,28 +5,42 @@ import { uploadFile, readFileStream } from '../config/r2.js';
 import { getDocuments, getDocument } from '../models/documentModel.js';
 import { getApplication } from '../models/applicationModel.js';
 import { DOCUMENT_TYPES, SCHOLARSHIP_TYPES } from '../validators/inputValidator.js';
-import { academicContext } from './academicContext.js';
-import { assertPdfFile, validateDocument } from './pdfValidationService.js';
+import { academicContext, periodContext } from './academicContext.js';
+import { rememberSafely, resolveRejection } from '../models/documentRejectionModel.js';
+import { issue, validationError } from '../validators/academicDocumentRules.js';
+import { inspectDocument, validateInspectedDocument, requiresAcademicValidation } from './pdfValidationService.js';
 
 const fail=(message,status)=>Object.assign(new Error(message),{status});
 const canView=(application,userId,role)=>application.userId===userId||['supervisor','administrator'].includes(role);
 export async function storeDocument(user,file,body={},profile={}){
   const userId=user.uid;
-  if(!SCHOLARSHIP_TYPES.includes(profile.scholarshipType))throw fail('Selecciona tu condición de beca en el perfil.',400);
   if(!DOCUMENT_TYPES.includes(body.type))throw fail('Tipo de documento no válido.',400);
   const applicationId=typeof body.applicationId==='string'?body.applicationId.trim():'';
-  if(!applicationId)throw fail('Selecciona una solicitud antes de adjuntar documentos.',400);
+  if(!/^[A-Za-z0-9_-]{1,128}$/.test(applicationId))throw fail('Selecciona una solicitud antes de adjuntar documentos.',400);
   const snapshot=await getApplication(applicationId);
   if(!snapshot.exists||snapshot.data().userId!==userId)throw fail('Solicitud no encontrada.',404);
   const application=snapshot.data();
   const isDraft=application.status==='pending_documents';
   const canCorrect=application.status==='pending_review'&&(application.correctionTypes||[]).includes(body.type);
   if(!isDraft&&!canCorrect)throw fail('La modificación requiere autorización del supervisor.',409);
-  if(application.scholarshipType!==profile.scholarshipType)throw fail('La condición de beca no coincide con esta solicitud.',409);
-  if(body.type==='socioeconomic_support'&&application.scholarshipType!=='nonScholarship')throw fail('Este documento corresponde a estudiantes sin beca.',400);
-  assertPdfFile(file);
-  const context=await academicContext(user,application.scholarshipType,application.periodId,canCorrect);
-  const validation=await validateDocument(file,body.type,context,application.scholarshipType);
+  let context,validation;
+  try{
+    const inspected=await inspectDocument(file,body.type,application.scholarshipType);
+    if(body.type==='socioeconomic_support'&&application.scholarshipType!=='nonScholarship')throw fail('Este documento corresponde a estudiantes sin beca.',400);
+    if(requiresAcademicValidation(body.type)){
+      if(!SCHOLARSHIP_TYPES.includes(profile.scholarshipType))throw fail('Selecciona tu condición de beca en el perfil.',400);
+      if(application.scholarshipType!==profile.scholarshipType)throw validationError([issue('scholarship','profile_scholarship_mismatch','La condición de beca de tu perfil no coincide con la de esta solicitud. Revisa tu perfil.')],409);
+      context=await academicContext(user,application.scholarshipType,application.periodId,canCorrect);
+    }else{
+      // An existing draft already identifies its period. Do not fetch an academic record or compare scholarships for complementary PDFs.
+      context=application.periodId?{period:{id:application.periodId,academicTerm:application.academicTerm}}:await periodContext(undefined,canCorrect);
+      if(!context.period.academicTerm)context=await periodContext(application.periodId,canCorrect);
+    }
+    validation=validateInspectedDocument(inspected,context);
+  }catch(error){
+    await rememberSafely(userId,applicationId,body.type,error);
+    throw error;
+  }
   const key=`private/students/${userId}/${applicationId}/${body.type}/${randomUUID()}.pdf`;
   await uploadFile(key,file.buffer,'application/pdf');
   const info={userId,type:body.type,key,applicationId,fileName:String(file.originalname||'documento.pdf').replace(/\.pdf$/i,'').slice(0,146)+'.pdf',status:'pending_review',validation,periodId:context.period.id};
@@ -39,6 +53,9 @@ export async function storeDocument(user,file,body={},profile={}){
     if(isDraft?a.status!=='pending_documents':a.status!=='pending_review'||!(a.correctionTypes||[]).includes(body.type))throw fail('La autorización para modificar este documento ya no está disponible.',409);
     tx.create(documentRef,{...info,createdAt:serverTimestamp()});
     const update={periodId:context.period.id,academicTerm:context.period.academicTerm,updatedAt:serverTimestamp()};
+    const rejections={...(a.documentRejections||{})};
+    if(rejections[body.type])rejections[body.type]=resolveRejection(rejections[body.type]);
+    update.documentRejections=rejections;
     if(canCorrect)update.correctionTypes=admin.firestore.FieldValue.arrayRemove(body.type);
     tx.update(applicationRef,update);
   });

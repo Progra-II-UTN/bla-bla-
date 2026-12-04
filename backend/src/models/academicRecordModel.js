@@ -23,11 +23,16 @@ export async function findAcademicRecord(email = '', uid = '') {
   }
   return record;
 }
+export async function getAcademicCalendar() {
+  const calendar = await academicJson(process.env.APPLICATION_PERIODS_KEY || 'simulation/application-periods.json');
+  if (!Array.isArray(calendar?.periods) || !Array.isArray(calendar?.academicTerms)) throw academicUnavailable();
+  return calendar;
+}
 export async function getAcademicConfiguration() {
   const [catalog, calendar] = await Promise.all([
     academicJson(process.env.ACADEMIC_PROGRAMS_KEY || 'simulation/academic-programs.json'),
-    academicJson(process.env.APPLICATION_PERIODS_KEY || 'simulation/application-periods.json')
+    getAcademicCalendar()
   ]);
-  if (!Array.isArray(catalog?.programs) || !Array.isArray(calendar?.periods) || !Array.isArray(calendar?.academicTerms)) throw academicUnavailable();
+  if (!Array.isArray(catalog?.programs)) throw academicUnavailable();
   return { catalog, calendar };
 }

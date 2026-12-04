@@ -1,4 +1,5 @@
 import { db, serverTimestamp } from '../config/firebase.js';
+import { pendingRejectionsRef, resolveRejection } from './documentRejectionModel.js';
 const collection=db.collection('applications');
 const fail=(message,status)=>Object.assign(new Error(message),{status});
 const millis=d=>d.createdAt?.toMillis?.()??0;
@@ -18,15 +19,21 @@ export async function saveApplication(userId,input){
   return db.runTransaction(async tx=>{
     const user=await tx.get(profile);
     const applications=await tx.get(existing);
+    const pendingRef=pendingRejectionsRef(userId);
+    const pending=await tx.get(pendingRef);
+    const pendingRejections=pending.exists?pending.data().rejections||{}:{};
     if(!user.exists||!user.data().active||user.data().role!=='student')throw fail('Tu perfil de estudiante no está disponible.',403);
     if(user.data().scholarshipType!==input.scholarshipType)throw fail('Tu condición de beca cambió. Actualiza el perfil.',409);
     const duplicate=applications.docs.find(d=>d.data().periodId===input.periodId);
-    if(duplicate){if(duplicate.data().status==='pending_documents')return {id:duplicate.id,status:'pending_documents',periodId:input.periodId,academicTerm:input.academicTerm};throw fail('Ya existe una solicitud para esta convocatoria.',409);}
-    tx.create(reference,{userId,applicantName:user.data().name||'',studentNumber:user.data().studentNumber||'',...input,status:'pending_documents',createdAt:serverTimestamp()});
+    if(duplicate){if(duplicate.data().status==='pending_documents'){
+      if(pending.exists){tx.update(duplicate.ref,{documentRejections:{...pendingRejections,...(duplicate.data().documentRejections||{})}});tx.delete(pendingRef);}
+      return {id:duplicate.id,status:'pending_documents',periodId:input.periodId,academicTerm:input.academicTerm};}throw fail('Ya existe una solicitud para esta convocatoria.',409);}
+    tx.create(reference,{userId,applicantName:user.data().name||'',studentNumber:user.data().studentNumber||'',...input,status:'pending_documents',documentRejections:pendingRejections,createdAt:serverTimestamp()});
+    if(pending.exists)tx.delete(pendingRef);
     return {id:reference.id,status:'pending_documents',periodId:input.periodId,academicTerm:input.academicTerm};
   });
 }
-export async function submitApplication(userId,applicationId,expected,period,validations){
+export async function submitApplication(userId,applicationId,expected,period,validations,record){
   const reference=collection.doc(applicationId);const profileRef=db.collection('users').doc(userId);
   const documents=db.collection('documents').where('applicationId','==',applicationId);
   return db.runTransaction(async tx=>{
@@ -40,7 +47,7 @@ export async function submitApplication(userId,applicationId,expected,period,val
     const required=requiredDocumentTypes(a.scholarshipType);
     for(const type of required){const doc=latest.get(type);if(!doc||doc.id!==expected[type]||doc.periodId!==period.id||!['validated','manual_review'].includes(doc.validation?.status))throw fail('Los documentos cambiaron o no están validados para esta convocatoria. Actualiza la página y vuelve a intentarlo.',409);}
     for(const type of required){if(validations[type])tx.update(db.collection('documents').doc(expected[type]),{validation:validations[type]});}
-    tx.update(reference,{status:'pending_review',periodId:period.id,academicTerm:period.academicTerm,submittedAt:serverTimestamp()});
+    tx.update(reference,{status:'pending_review',periodId:period.id,academicTerm:period.academicTerm,submittedAt:serverTimestamp(),...(record?{applicantName:record.fullName,studentNumber:record.studentNumber}:{}),documentRejections:Object.fromEntries(Object.entries(a.documentRejections||{}).map(([type,observation])=>[type,resolveRejection(observation)]))});
     tx.update(profileRef,{scholarshipLocked:true});
     return {id:applicationId,status:'pending_review'};
   });

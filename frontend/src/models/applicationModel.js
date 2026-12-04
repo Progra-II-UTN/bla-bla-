@@ -8,9 +8,10 @@ export const getDocuments = applicationId => api(`/documents?applicationId=${enc
 
 export function uploadDocument(file, type, applicationId) {
   const body = new FormData();
-  body.append('file', file);
+  // Put identifiers before the file so the server can identify an oversized upload.
   body.append('type', type);
   body.append('applicationId', applicationId);
+  body.append('file', file);
   return api('/documents', { method: 'POST', body });
 }
 
@@ -23,17 +24,8 @@ export async function viewDocument(id) {
     });
     if (!response.ok) throw new Error('No se pudo abrir el documento.');
     const url = URL.createObjectURL(await response.blob());
-    if (tab) {
-      tab.location.href = url;
-    } else {
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'documento.pdf';
-      link.click();
-    }
+    if (tab) { tab.location.href = url; }
+    else { const link = document.createElement('a'); link.href = url; link.download = 'documento.pdf'; link.click(); }
     setTimeout(() => URL.revokeObjectURL(url), 120000);
-  } catch (error) {
-    if (tab) tab.close();
-    throw error;
-  }
+  } catch (error) { if (tab) tab.close(); throw error; }
 }

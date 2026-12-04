@@ -1,15 +1,16 @@
 import { saveApplication,getApplications,submitApplication,getApplication,latestDocuments,requiredDocumentTypes } from '../models/applicationModel.js';
+import { rememberSafely } from '../models/documentRejectionModel.js';
 import { getDocuments } from '../models/documentModel.js';
 import { SCHOLARSHIP_TYPES } from '../validators/inputValidator.js';
-import { academicContext } from './academicContext.js';
+import { academicContext, periodContext } from './academicContext.js';
 import { readBuffer,validateDocument } from './pdfValidationService.js';
 import { issue,validationError } from '../validators/academicDocumentRules.js';
 const fail=(message,status)=>Object.assign(new Error(message),{status});
 export function listApplications(role,userId){return getApplications(role,userId);}
 export async function createApplication(user,_input,profile){
   if(!SCHOLARSHIP_TYPES.includes(profile?.scholarshipType))throw fail('Selecciona tu condición de beca en el perfil.',400);
-  const {period,record}=await academicContext(user,profile.scholarshipType);
-  return saveApplication(user.uid,{scholarshipType:profile.scholarshipType,periodId:period.id,academicTerm:period.academicTerm,applicantName:record.fullName,studentNumber:record.studentNumber});
+  const {period}=await periodContext();
+  return saveApplication(user.uid,{scholarshipType:profile.scholarshipType,periodId:period.id,academicTerm:period.academicTerm});
 }
 export async function submitLoanApplication(user,applicationId){
   const snapshot=await getApplication(applicationId);
@@ -25,8 +26,8 @@ export async function submitLoanApplication(user,applicationId){
   for(const type of required){
     const doc=latest.get(type);let buffer;
     try{buffer=await readBuffer(doc.key);}catch{throw fail('No pudimos consultar uno de los documentos guardados. Intenta nuevamente más tarde.',503);}
-    try{validations[type]=await validateDocument({buffer,originalname:doc.fileName},type,context,application.scholarshipType);}catch(e){if(e.issues){errors.push(...e.issues.map(x=>({...x,documentType:type})));}else throw e;}
+    try{validations[type]=await validateDocument({buffer,originalname:doc.fileName},type,context,application.scholarshipType);}catch(e){if(e.issues){await rememberSafely(user.uid,applicationId,type,e,{expectedDocumentId:doc.id});errors.push(...e.issues.map(x=>({...x,documentType:type})));}else throw e;}
   }
   if(errors.length)throw validationError(errors);
-  return submitApplication(user.uid,applicationId,expected,context.period,validations);
+  return submitApplication(user.uid,applicationId,expected,context.period,validations,context.record);
 }

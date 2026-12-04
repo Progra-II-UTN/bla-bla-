@@ -1,14 +1,21 @@
-import { findAcademicRecord, getAcademicConfiguration, academicUnavailable } from '../models/academicRecordModel.js';
+import { findAcademicRecord, getAcademicConfiguration, getAcademicCalendar, academicUnavailable } from '../models/academicRecordModel.js';
 import { todayCR, issue, validationError } from '../validators/academicDocumentRules.js';
 
-export async function academicContext(user, scholarshipType, periodId, allowClosed = false) {
+// The calendar is a property of the application, not a test of the student's eligibility.
+export async function periodContext(periodId, allowClosed = false, suppliedCalendar) {
   const today = todayCR();
-  const [record, { catalog, calendar }] = await Promise.all([findAcademicRecord(user.email || '', user.uid), getAcademicConfiguration()]);
+  const calendar = suppliedCalendar || await getAcademicCalendar();
   const period = periodId ? calendar.periods.find(p => p.id === periodId) : calendar.periods.find(p => p.opensOn <= today && today <= p.closesOn);
-  if (!period) throw validationError([issue('period','period_closed','No hay un período de solicitudes abierto o la convocatoria ya no está disponible.')],409);
-  if (!allowClosed && (today < period.opensOn || today > period.closesOn)) throw validationError([issue('period','period_closed','El período de solicitudes ha finalizado o aún no ha iniciado.')],409);
+  if (!period || (!allowClosed && (today < period.opensOn || today > period.closesOn))) {
+    throw validationError([issue('period','period_closed','El período de solicitudes no está abierto.')],409);
+  }
   const academicTerm = calendar.academicTerms.find(t => t.id === period.academicTerm);
   if (!academicTerm || period.opensOn < academicTerm.startsOn || period.closesOn > academicTerm.endsOn) throw academicUnavailable();
+  return { period, academicTerm, today };
+}
+export async function academicContext(user, scholarshipType, periodId, allowClosed = false) {
+  const [record, { catalog, calendar }] = await Promise.all([findAcademicRecord(user.email || '', user.uid), getAcademicConfiguration()]);
+  const { period, academicTerm, today } = await periodContext(periodId, allowClosed, calendar);
   if (!record) throw validationError([issue('record','record_missing','No se encontró un registro académico autorizado asociado a tu correo institucional.')]);
   const issues=[];
   if (record.status !== 'active') issues.push(issue('record','student_inactive','Tu registro académico no se encuentra activo. Contacta a la administración para aclarar tu situación.'));

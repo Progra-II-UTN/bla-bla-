@@ -47,6 +47,15 @@ const money = v => /^-?\d{1,3}(?:\.\d{3})*,\d{2}$|^-?\d+,\d{2}$/.test(String(v).
 const number = v => Number(String(v).replace(',','.'));
 const fmtDate = v => v?.slice(0,10).split('-').reverse().join('/');
 const same = (a,b) => norm(a)===norm(b);
+// Recognition uses document labels, not any student's identity or scholarship.
+export function isEnrollmentDocument(pages) {
+  const rows = pages.flatMap(page => page.rows.map(row => norm(row.map(part => part.text).join(' '))));
+  const text = rows.join(' ');
+  return /\bBOLETA OFICIAL DE MATRICULA\b/.test(text)
+    && /\bCARNET\b.*\bNOMBRE Y APELLIDOS\b.*\bCARRERA\b.*\bPLAN\b.*\bPERIODO\b/.test(text)
+    && /\bCODIGO\b.*\bMATERIA\b.*\bUSUARIO\b.*\bFECHA\b.*\bCOSTO\b/.test(text)
+    && /\bCOLEGIATURA\b/.test(text) && /\bTOTAL A PAGAR\b/.test(text);
+}
 // AVATAR uses columns at stable positions in the provided Letter-size receipt.
 // Each row is a list of text fragments with normalized x coordinates in PDF points.
 export function validateEnrollmentRows(rows,record,period) {
