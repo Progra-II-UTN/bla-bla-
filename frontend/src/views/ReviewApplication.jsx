@@ -35,7 +35,7 @@ export default function ReviewApplication() {
   }
   return <div className="loan-flow student-space">
     <Link className="simple-link" to="/app/applications">Volver a solicitudes</Link>
-    <p className="micro mt-4">REVISIÓN</p><h1>Expediente.</h1>
+    <p className="micro mt-4">REVISIÓN</p><h1>Expediente</h1>
     {loading && <p className="note">Consultando...</p>}{error && <p role="alert" className="error">{error}</p>}
     {!loading && !application && !error && <p>No se encontró la solicitud.</p>}
     {application && <>

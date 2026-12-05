@@ -1,15 +1,15 @@
 import pdfLib from 'pdf-lib';
 import { createRequire } from 'node:module';
 import { dirname, join, sep } from 'node:path';
-const { PDFDocument, PDFTextField } = pdfLib;
+const { PDFDocument, PDFTextField, PDFCheckBox } = pdfLib;
 import { readFileStream } from '../config/r2.js';
 import { getTemplatePath } from './templateService.js';
+import { validateCompleteness, templateFieldNames } from '../validators/templateCompleteness.js';
 import { norm, issue, validationError, validateApplicationFields, validateEnrollmentRows, isEnrollmentDocument } from '../validators/academicDocumentRules.js';
 
 const require=createRequire(import.meta.url);
 export const requiresAcademicValidation=type=>type==='enrollment'||type==='application';
-const FIELDS=['request_date','degree_program','academic_level','academic_term','student_id','student_full_name','institutional_email'];
-const result=(status,notes=[])=>({status,notes,version:1});
+const result=(status,notes=[])=>({status,notes,version:2});
 function invalid(code,message){throw validationError([issue('file',code,message)]);}
 export async function readBuffer(key){
   const stream=await readFileStream(key);
@@ -35,7 +35,7 @@ function pdfFailure(error){
   if(['InvalidPDFException','FormatError','MissingPDFException','UnknownErrorException'].includes(error?.name))invalid('unreadable_pdf','No se pudo abrir el documento. Adjunta un PDF en buen estado.');
   throw serviceUnavailable();
 }
-async function pdfRows(bytes,{visual=false,extractText=true}={}){
+async function pdfRows(bytes,{visual=false,extractText=true,regions={}}={}){
   let getDocument,createCanvas,assetRoot;
   try{
     // Load the Node renderer before PDF.js, which also uses its canvas implementation.
@@ -51,6 +51,7 @@ async function pdfRows(bytes,{visual=false,extractText=true}={}){
     const pages=[];
     for(let i=1;i<=pdf.numPages;i++){
       const page=await pdf.getPage(i);
+      let pageInk=false, masks={};
       try{
         if(visual){
           const natural=page.getViewport({scale:1});
@@ -61,7 +62,13 @@ async function pdfRows(bytes,{visual=false,extractText=true}={}){
           const ctx=canvas.getContext('2d');
           try{
             await page.render({canvasContext:ctx,viewport,background:'rgb(255,255,255)'}).promise;
-            if(!visible)visible=hasVisibleInk(ctx.getImageData(0,0,canvas.width,canvas.height).data);
+            const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+            pageInk=hasVisibleInk(pixels);visible=visible||pageInk;
+            for(const [name,rect] of Object.entries(regions[i-1]||{})){
+              const [x0,y0,x1,y1]=rect.map(v=>Math.round(v*scale));
+              const x=Math.max(0,x0),y=Math.max(0,y0),w=Math.min(canvas.width,x1)-x,h=Math.min(canvas.height,y1)-y;
+              if(w>0&&h>0)masks[name]=inkMask(ctx.getImageData(x,y,w,h).data,w,h);
+            }
           }finally{canvas.width=1;canvas.height=1;}
         }
         if(!extractText)continue;
@@ -75,13 +82,60 @@ async function pdfRows(bytes,{visual=false,extractText=true}={}){
         }
         rows.sort((a,b)=>b.y-a.y);
         for(const row of rows)row.parts.sort((a,b)=>a.x-b.x);
-        pages.push({width:page.view[2]-page.view[0],height:page.view[3]-page.view[1],rotation:page.rotate,lines:rows,rows:rows.map(r=>r.parts)});
+        pages.push({width:page.view[2]-page.view[0],height:page.view[3]-page.view[1],rotation:page.rotate,lines:rows,rows:rows.map(r=>r.parts),pageInk,masks});
       }finally{page.cleanup();}
     }
     if(visual&&!visible)invalid('empty_pdf','El documento está vacío. Adjunta un PDF que contenga la información solicitada.');
     return pages;
   }catch(error){pdfFailure(error);}
   finally{await task.destroy().catch(()=>{});}
+}
+// Regions measured from the published PDFs, in unrotated top-left PDF points.
+function templateRegions(type,scholarshipType){
+  if(type==='guarantor')return {0:{guarantor_signature:[50,682,545,710]}};
+  const consent=scholarshipType==='nonScholarship'?2:1;
+  const regions={0:{applicant_signature:[257,749,545,789],scholarship_yes:[50,662,61,673],scholarship_active:[183,662,194,673],scholarship_inactive:[316,662,327,673],scholarship_expired:[430,662,441,673],scholarship_none:[50,699,61,710]},[consent]:{consent_signature:[50,669,288,697]}};
+  if(scholarshipType==='nonScholarship')regions[3]={income_signature:[50,773,322,801]};
+  return regions;
+}
+export function inkMask(rgba,width,height){
+  const data=new Uint8Array(width*height);
+  for(let i=0;i<data.length;i++){const j=i*4;data[i]=((255-Math.min(rgba[j],rgba[j+1],rgba[j+2]))*rgba[j+3]/255>=35)?1:0;}
+  return {width,height,data};
+}
+export function addedInk(actual,original,min=10){
+  if(!actual||!original||actual.width!==original.width||actual.height!==original.height)return false;
+  const {width:w,height:h,data}=actual;let count=0;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    if(!data[y*w+x])continue;
+    let existing=false;
+    for(let dy=-1;dy<=1&&!existing;dy++)for(let dx=-1;dx<=1;dx++)if(x+dx>=0&&x+dx<w&&y+dy>=0&&y+dy<h&&original.data[(y+dy)*w+x+dx]){existing=true;break;}
+    if(!existing&&++count>=min)return true;
+  }
+  return false;
+}
+function fieldPage(name,type,scholarshipType){
+  if(type==='guarantor')return 0;
+  if(name.startsWith('income_'))return 3;
+  if(name.startsWith('family_member_')||name.startsWith('expense_')||name.startsWith('total_family_'))return 1;
+  if(name.startsWith('consent_')||name.startsWith('declarant_')||name==='loan_justification')return scholarshipType==='nonScholarship'?2:1;
+  return 0;
+}
+// Flattened text remains readable only when it is actually positioned in the original field.
+function textInWidget(originalField,page,reference){
+  if(!page||!reference)return '';
+  const rect=originalField.acroField.getWidgets()[0]?.getRectangle();if(!rect)return '';
+  const factor=612/page.width;
+  const fragments=[];
+  for(const line of page.lines){
+    if(line.y<rect.y-1||line.y>rect.y+rect.height+1)continue;
+    for(const part of line.parts){
+      if(part.x<rect.x*factor-1||part.x>(rect.x+rect.width)*factor+1)continue;
+      const fixed=reference.lines.some(r=>Math.abs(r.y-line.y)<2.2&&r.parts.some(p=>Math.abs(p.x-part.x)<2&&norm(p.text)===norm(part.text)));
+      if(!fixed)fragments.push(part.text);
+    }
+  }
+  return fragments.join(' ').trim();
 }
 const tokens = page => norm(page.rows.flat().map(x=>x.text).join(' ')).split(' ').filter(Boolean);
 function containsSequence(actual,expected){let i=0;for(const token of actual)if(token===expected[i])i++;return i===expected.length;}
@@ -93,7 +147,7 @@ function sameWidgets(a,b){if(a.constructor.name!==b.constructor.name)return fals
 async function checkTemplate(pdf,pages,type,scholarshipType){
   const name=type==='application'?(scholarshipType==='scholarship'?'scholarship':'non-scholarship'):'guarantor';
   let original, reference;
-  try{const bytes=await readBuffer(getTemplatePath(name));original=await PDFDocument.load(bytes,{updateMetadata:false});reference=await pdfRows(bytes);}catch{throw Object.assign(new Error('No pudimos consultar la plantilla original. Intenta nuevamente más tarde.'),{status:503});}
+  try{const bytes=await readBuffer(getTemplatePath(name));original=await PDFDocument.load(bytes,{updateMetadata:false});reference=await pdfRows(bytes,{visual:true,regions:templateRegions(type,scholarshipType)});}catch{throw Object.assign(new Error('No pudimos consultar la plantilla original. Intenta nuevamente más tarde.'),{status:503});}
   const isGuarantor=type==='guarantor';
   const firstTokens=tokens(reference[0]);
   const anchor=firstTokens.slice(0,Math.min(12,firstTokens.length));
@@ -110,10 +164,10 @@ async function checkTemplate(pdf,pages,type,scholarshipType){
     }
   }
   const originalFields=fieldMap(original),fields=fieldMap(pdf);
-  if(!fields.size&&originalFields.size)return {fields,flattened:true};
-  for(const [name,f] of originalFields){if(!fields.has(name)||!sameWidgets(fields.get(name),f))invalid('template_fields','La estructura de campos de la plantilla no coincide con la original.');}
+  const flattened=originalFields.size>0&&![...fields.values()].some(f=>f instanceof PDFTextField||f instanceof PDFCheckBox);
+  if(!flattened)for(const [name,f] of originalFields){if(!fields.has(name)||!sameWidgets(fields.get(name),f))invalid('template_fields','La estructura de campos de la plantilla no coincide con la original.');}
   if(!isGuarantor&&[...fields.keys()].some(name=>!originalFields.has(name)&&fields.get(name).constructor.name!=='PDFSignature'))invalid('template_fields','La plantilla contiene campos adicionales no reconocidos.');
-  return {fields,flattened:false};
+  return {fields,originalFields,reference,flattened};
 }
 export function assertPdfFile(file){
   const bytes=file?.buffer;
@@ -132,29 +186,43 @@ export async function inspectDocument(file,type,scholarshipType){
   if(!pdf.getPageCount())invalid('empty_pdf','El documento está vacío. Adjunta un PDF que contenga la información solicitada.');
   if(pdf.getPageCount()>40)invalid('too_many_pages','El PDF supera el límite de 40 páginas.');
   const structural=requiresAcademicValidation(type)||type==='guarantor';
-  const pages=await pdfRows(bytes,{visual:true,extractText:structural});
+  const regions=type==='application'||type==='guarantor'?templateRegions(type,scholarshipType):{};
+  const pages=await pdfRows(bytes,{visual:true,extractText:structural,regions});
   if(!structural)return {type};
   if(type==='enrollment'){
     if(!pages.some(p=>p.rows.length))invalid('unreadable_enrollment','Adjunta la boleta PDF original descargada de AVATAR, no una imagen escaneada.');
     if(!isEnrollmentDocument(pages))invalid('wrong_document','El archivo adjuntado no corresponde a una boleta de matrícula de AVATAR. Adjunta el documento solicitado.');
     return {type,pages};
   }
-  const {fields,flattened}=await checkTemplate(pdf,pages,type,scholarshipType);
-  if(type==='guarantor'||flattened)return {type,flattened};
-  const values={};
-  for(const name of FIELDS){const f=fields.get(name);if(!(f instanceof PDFTextField))invalid('template_fields','La plantilla no contiene todos los campos de solicitud esperados.');values[name]=f.getText()||'';}
-  return {type,values};
+  const {fields,originalFields,reference,flattened}=await checkTemplate(pdf,pages,type,scholarshipType);
+  const expected=templateFieldNames(type,scholarshipType);
+  // Do not silently skip fields if the published template is changed in R2.
+  if(expected.some(n=>!originalFields.has(n))||[...originalFields.keys()].some(n=>!expected.includes(n)))throw serviceUnavailable();
+  const values={},checks={},signatures={};
+  for(const name of expected){
+    const original=originalFields.get(name),field=fields.get(name),pi=fieldPage(name,type,scholarshipType);
+    if(original instanceof PDFCheckBox){checks[name]=field instanceof PDFCheckBox?field.isChecked():addedInk(pages[pi]?.masks[name],reference[pi]?.masks[name],4);continue;}
+    if(!(original instanceof PDFTextField))throw serviceUnavailable();
+    if(field instanceof PDFTextField)values[name]=field.getText()||textInWidget(original,pages[pi],reference[pi]);
+    else if(flattened)values[name]=textInWidget(original,pages[pi],reference[pi]);
+    else invalid('template_fields','La plantilla no contiene todos los campos requeridos.');
+  }
+  for(const [pi,rects] of Object.entries(regions))for(const name of Object.keys(rects))if(name.endsWith('_signature'))signatures[name]=addedInk(pages[pi]?.masks[name],reference[pi]?.masks[name]);
+  const attachments=type==='guarantor'&&pages.slice(reference.length).some(p=>p.pageInk);
+  const missing=validateCompleteness({type,scholarshipType,values,checks,signatures,attachments});
+  if(missing.length)throw validationError(missing);
+  return {type,values,flattened};
 }
 // Structural checks are completed before the academic lookup in the upload flow.
 export function validateInspectedDocument(inspected,context){
-  const {type,pages,flattened,values}=inspected;
+  const {type,pages,values}=inspected;
   if(type==='enrollment'){
     if(pages.length!==1||Math.abs(pages[0].width-612)>3||pages[0].rotation!==0)return result('manual_review',['El documento requiere revisión.']);
     const {issues,manual}=validateEnrollmentRows(pages[0].rows,context.record,context.period);
     if(issues.length)throw validationError(issues);
     return manual.length?result('manual_review',manual):result('validated');
   }
-  if(type!=='application'||flattened)return result('manual_review',['Documento recibido para revisión.']);
+  if(type!=='application')return result('manual_review',['Documento recibido para revisión.']);
   const issues=validateApplicationFields(values,context.record,context.period,context.today);
   if(issues.length)throw validationError(issues);
   return result('validated');

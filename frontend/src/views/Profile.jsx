@@ -32,7 +32,7 @@ export default function Profile() {
     ? 'Con beca socioeconómica vigente' : 'Sin beca socioeconómica';
 
   return <div className="form-screen profile-form">
-    <h1>{isNew ? 'Completa tu perfil.' : 'Mi perfil.'}</h1>
+    <h1>{isNew ? 'Completa tu perfil' : 'Mi perfil'}</h1>
     <p className="secondary-text">{isNew
       ? 'Indica tu condición de beca para continuar con la solicitud de préstamo.'
       : 'Consulta y actualiza tus datos personales.'}</p>

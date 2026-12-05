@@ -1,6 +1,7 @@
 .support-page { max-width: 1120px; }
 .support-heading { position: relative; padding-bottom: 28px; }
-.support-heading h1 { margin: 12px 0 10px; }
+.support-heading > .micro, .support-create > .micro { display: none; }
+.support-heading h1 { margin: 0 0 10px; }
 .support-heading .secondary-text { max-width: 720px; margin-bottom: 0; }
 .support-new { margin-top: 25px; justify-content: center; }
 .support-error { margin: 18px 0; }
@@ -55,7 +56,7 @@
 .support-text-button { background: none; border: 0; color: var(--ink); font-size: .8rem; font-weight: 600; padding: 0; }
 .support-closed, .support-empty { font-size: .82rem; color: var(--muted); line-height: 1.8; padding-top: 16px; }
 .support-create { max-width: 670px; border-top: 1px solid var(--line); margin: 5px 0 34px; padding: 28px 0 6px; display: grid; gap: 22px; }
-.support-create h2 { font-size: 1.55rem; margin: -12px 0 1px; }
+.support-create h2 { font-size: 1.55rem; margin: 0 0 1px; }
 .support-create .micro { margin: 0; }
 .support-create .primary-button { justify-self: start; }
 @media (max-width: 940px) { .support-workspace { grid-template-columns: 1fr; } .support-inbox { border-right: 0; border-bottom: 1px solid var(--line); padding: 18px 0; } .support-conversation { padding: 24px 0; } .support-ticket { padding-inline: 12px; } }

@@ -120,7 +120,7 @@ function AccessForm({ registration = false, backgroundLocation }) {
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19" /></svg>
       </button>
       <p className="micro access-eyebrow">PORTAL APOYOTEC</p>
-      <h1 id="access-dialog-title">{registration ? 'Crear cuenta.' : 'Bienvenido de nuevo.'}</h1>
+      <h1 id="access-dialog-title">{registration ? 'Crear cuenta' : 'Bienvenido de nuevo'}</h1>
       <p id="access-dialog-description" className="access-description">
         {registration ? 'Crea tu cuenta con cualquier correo electrónico válido.' : 'Ingresa para consultar tus solicitudes y documentos.'}
       </p>

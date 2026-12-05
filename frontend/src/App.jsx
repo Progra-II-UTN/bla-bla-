@@ -12,6 +12,8 @@ import Documents from './views/Documents';
 import Support from './views/Support';
 import ReviewApplication from './views/ReviewApplication';
 import Placeholder from './views/Placeholder';
+import Inventory from './views/Inventory';
+import Users from './views/Users';
 import ScrollToTop from './components/ScrollToTop';
 
 function CreateProfile() {
@@ -23,25 +25,20 @@ function CreateProfile() {
   if (profile && (profile.role !== 'student' || profile.scholarshipType)) return <Navigate to="/app" replace />;
   return <main className="onboarding-screen"><div className="container-width onboarding-content"><Link to="/" className="onboarding-back">Volver al inicio</Link><Profile /></div></main>;
 }
-
 function RoleOnly({ roles, children }) {
   const { profile } = useAuth();
   return roles.includes(profile?.role) ? children : <Navigate to="/app" replace />;
 }
-
 function Application() {
   const location = useLocation();
   const isAccess = location.pathname === '/login' || location.pathname === '/register';
   const [previousPage, setPreviousPage] = useState({ pathname: '/' });
-
   useEffect(() => {
     if (!isAccess) setPreviousPage(location);
   }, [isAccess, location]);
-
   const publicPages = ['/', '/how-it-works', '/about'];
   const fallback = publicPages.includes(previousPage.pathname) ? previousPage : { pathname: '/' };
   const background = isAccess ? location.state?.backgroundLocation || fallback : location;
-
   return <>
     <Routes location={background}>
       <Route path="/" element={<Home />} />
@@ -60,8 +57,9 @@ function Application() {
         <Route path="tracking" element={<Navigate to="/app" replace />} />
         <Route path="incidents" element={<Navigate to="/app/support" replace />} />
         <Route path="messages" element={<Navigate to="/app/support" replace />} />
-        <Route path="inventory" element={<RoleOnly roles={['administrator']}><Placeholder title="Inventario." description="Aquí se administrarán los activos y sus características." /></RoleOnly>} />
-        <Route path="deliveries" element={<RoleOnly roles={['delivery']}><Placeholder title="Entregas." description="Aquí se registrarán la entrega, revisión y devolución de activos." /></RoleOnly>} />
+        <Route path="inventory" element={<RoleOnly roles={['administrator','supervisor']}><Inventory /></RoleOnly>} />
+        <Route path="users" element={<RoleOnly roles={['administrator']}><Users /></RoleOnly>} />
+        <Route path="deliveries" element={<RoleOnly roles={['delivery']}><Placeholder title="Entregas" description="Aquí se registrarán la entrega, revisión y devolución de activos." /></RoleOnly>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
@@ -69,7 +67,6 @@ function Application() {
     {location.pathname === '/register' && <Register backgroundLocation={background} />}
   </>;
 }
-
 export default function App() {
   return <BrowserRouter><ScrollToTop /><AuthProvider><Application /></AuthProvider></BrowserRouter>;
 }

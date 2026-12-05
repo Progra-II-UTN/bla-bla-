@@ -1,8 +1,10 @@
 import { db } from '../config/firebase.js';
+import { completenessMessage } from '../validators/templateCompleteness.js';
 import { DOCUMENT_TYPES } from '../validators/inputValidator.js';
 
 // Only server-defined messages are retained. Never persist the submitted values,
 // original file name, PDF bytes, extracted text or R2 object keys for a rejection.
+const completenessCodes=new Set(['required_field','required_signature','template_blank','scholarship_selection','scholarship_status_missing','scholarship_selection_conflict','family_members_missing','guarantor_id_missing','template_unreadable_fields']);
 const messages = {
   invalid_pdf:'Selecciona un archivo en formato PDF válido.',
   empty_pdf:'El documento está vacío. Adjunta un PDF que contenga la información solicitada.',
@@ -47,14 +49,15 @@ export function safeRejection(type,error){
   const safe=[];
   for(const item of raw){
     const code=String(item.code||'');
-    if(!['enrollment','application'].includes(type)&&!['invalid_pdf','empty_pdf','password_pdf','unreadable_pdf','too_many_pages','file_too_large','wrong_document','template_pages','template_geometry','template_content','template_layout','template_fields'].includes(code))continue;
+    if(!['enrollment','application'].includes(type)&&!['invalid_pdf','empty_pdf','password_pdf','unreadable_pdf','too_many_pages','file_too_large','wrong_document','template_pages','template_geometry','template_content','template_layout','template_fields'].includes(code)&&!(type==='guarantor'&&completenessCodes.has(code)))continue;
     let message;
-    if(code==='wrong_document')message=wrongDocument[type]||'El documento adjuntado no corresponde al solicitado.';
+    if(completenessCodes.has(code))message=completenessMessage(code,item.field);
+    else if(code==='wrong_document')message=wrongDocument[type]||'El documento adjuntado no corresponde al solicitado.';
     else if(code==='enrollment_mismatch')message=own(enrollmentFields,item.field)?`${enrollmentFields[item.field]} no coincide con el registro académico.`:'Los datos de matrícula no coinciden con el registro académico.';
     else if(own(messages,code))message=messages[code];
     if(message&&!safe.some(x=>x.message===message))safe.push({code,message});
   }
-  return safe.slice(0,25);
+  return safe.slice(0,100);
 }
 export const pendingRejectionsRef=uid=>db.collection('users').doc(uid).collection('documentObservations').doc('pending');
 export async function getPendingRejections(uid){

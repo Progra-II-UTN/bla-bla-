@@ -1,25 +1,15 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../controllers/useAuth';
 import StudentSummary from './StudentSummary';
-
-const byRole = {
-  student: ['Revisa tus requisitos y presenta la documentación.', '/app/new', 'Iniciar solicitud'],
-  administrator: ['Administración de usuarios y activos: pendientes de implementar.', '/app/applications', 'Ver solicitudes'],
-  supervisor: ['Revisión documental y validación administrativa.', '/app/applications', 'Ver solicitudes'],
-  delivery: ['Registro de entrega y devolución: módulo previsto.', '/app/deliveries', 'Ver módulo'],
-  technician: ['Gestión de incidencias y bitácora: módulo previsto.', '/app/incidents', 'Ver módulo']
+import '../styles/administration.css';
+const sections={
+  administrator:[['Inventario','Administra los equipos y su disponibilidad.','/app/inventory'],['Usuarios','Gestiona los roles y el acceso al portal.','/app/users'],['Solicitudes','Consulta los expedientes de préstamo.','/app/applications']],
+  supervisor:[['Solicitudes','Revisa los expedientes de préstamo.','/app/applications'],['Inventario','Consulta los equipos disponibles.','/app/inventory']],
+  delivery:[['Entregas y devoluciones','Consulta el módulo de entrega.','/app/deliveries']],
+  technician:[]
 };
-
-export default function Dashboard() {
-  const { profile } = useAuth();
-  if (profile?.role === 'student') return <StudentSummary profile={profile} />;
-  const [description, path, action] = byRole[profile?.role] || byRole.student;
-  return <div className="dashboard-content">
-    <p className="micro">PORTAL PRIVADO</p>
-    <h1>Hola, {profile?.name?.split(' ')[0] || 'estudiante'}.</h1>
-    <p className="secondary-text">{description}</p>
-    <div className="info-row"><span>Tu rol</span><strong className="text-capitalize">{profile?.role}</strong></div>
-    <div className="info-row"><span>Estado del proyecto</span><strong>Base funcional · Fase inicial</strong></div>
-    <Link className="simple-link mt-4 d-inline-block" to={path}>{action}</Link>
-  </div>;
+export default function Dashboard(){
+  const {profile}=useAuth();if(profile?.role==='student')return <StudentSummary profile={profile}/>;
+  const links=sections[profile?.role]||[];
+  return <section className="dashboard-content"><h1>Hola, {profile?.name?.trim().split(/\s+/)[0]||'usuario'}</h1>{links.map(([title,description,path])=><div className="admin-detail" key={path}><h2><Link className="simple-link" to={path}>{title}</Link></h2><p className="secondary-text">{description}</p></div>)}</section>;
 }
