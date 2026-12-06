@@ -1,4 +1,4 @@
-import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, GetObjectCommand, PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 
 function getClient() {
   const { R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET } = process.env;
@@ -31,4 +31,9 @@ export async function uploadFile(key, buffer, type) {
     ContentType: type
   }));
   return key;
+}
+
+// Only invoked for a newly uploaded object whose Firestore transaction failed.
+export async function deleteFile(key) {
+  await getClient().send(new DeleteObjectCommand({Bucket:process.env.R2_BUCKET,Key:key}));
 }

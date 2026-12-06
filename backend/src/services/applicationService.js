@@ -5,12 +5,20 @@ import { SCHOLARSHIP_TYPES } from '../validators/inputValidator.js';
 import { academicContext, periodContext } from './academicContext.js';
 import { readBuffer,validateDocument } from './pdfValidationService.js';
 import { issue,validationError } from '../validators/academicDocumentRules.js';
+import { getPeriodConfiguration } from '../models/periodModel.js';
+import { operationalSchedule, isOngoing, canSupervise } from '../validators/periodRules.js';
 const fail=(message,status)=>Object.assign(new Error(message),{status});
-export function listApplications(role,userId){return getApplications(role,userId);}
+export async function listApplications(role,userId){
+  const applications=await getApplications(role,userId);
+  if(role==='supervisor'){const c=await getPeriodConfiguration();return applications.filter(a=>canSupervise(a,c,userId));}
+  if(role!=='student'||!applications.some(isOngoing))return applications;
+  const config=await getPeriodConfiguration();
+  return applications.map(a=>isOngoing(a)?{...a,operationalSchedule:operationalSchedule(a,config)}:a);
+}
 export async function createApplication(user,_input,profile){
   if(!SCHOLARSHIP_TYPES.includes(profile?.scholarshipType))throw fail('Selecciona tu condición de beca en el perfil.',400);
   const {period}=await periodContext();
-  return saveApplication(user.uid,{scholarshipType:profile.scholarshipType,periodId:period.id,academicTerm:period.academicTerm});
+  return saveApplication(user.uid,{scholarshipType:profile.scholarshipType,periodId:period.id,academicTerm:period.academicTerm,periodRevision:period.revision});
 }
 export async function submitLoanApplication(user,applicationId){
   const snapshot=await getApplication(applicationId);
@@ -20,7 +28,7 @@ export async function submitLoanApplication(user,applicationId){
   const context=await academicContext(user,application.scholarshipType,application.periodId);
   const latest=latestDocuments(await getDocuments(applicationId));
   const required=requiredDocumentTypes(application.scholarshipType);const expected={},validations={},errors=[];
-  for(const type of required){const doc=latest.get(type);if(!doc||doc.periodId!==context.period.id||!['validated','manual_review'].includes(doc.validation?.status))errors.push(issue(type,'document_missing','Adjunta o vuelve a adjuntar todos los documentos requeridos para validar esta convocatoria.'));else expected[type]=doc.id;}
+  for(const type of required){const doc=latest.get(type);if(application.documentRejections?.[type]?.requiresReplacement||!doc||doc.periodId!==context.period.id||!['validated','manual_review'].includes(doc.validation?.status))errors.push(issue(type,'document_missing','Adjunta o vuelve a adjuntar todos los documentos requeridos para validar esta convocatoria.'));else expected[type]=doc.id;}
   if(errors.length)throw validationError(errors,400);
   // Revalidate against current R2 data rather than trusting the earlier result.
   for(const type of required){

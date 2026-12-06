@@ -4,6 +4,7 @@ import { getApplications, getDocuments, viewDocument } from '../models/applicati
 import { allowCorrection } from '../models/portalModel';
 import { requiredDocuments, applicationStatus } from '../models/loanLabels';
 import '../styles/loan.css';
+import { campusLabel } from '../models/campusCatalog';
 import '../styles/document-validation.css';
 const stamp = v => typeof v === 'number' ? v : (v?.seconds ?? v?._seconds ?? 0) * 1000 + (v?.nanoseconds ?? v?._nanoseconds ?? 0) / 1e6;
 function recent(records, type) { return records.filter(item => item.type === type).sort((a,b) => stamp(b.createdAt)-stamp(a.createdAt) || String(b.id).localeCompare(String(a.id)))[0]; }
@@ -40,6 +41,7 @@ export default function ReviewApplication() {
     {!loading && !application && !error && <p>No se encontró la solicitud.</p>}
     {application && <>
       <p className="secondary-text">{application.applicantName || 'Estudiante'} · {applicationStatus(application.status)}{application.academicTerm ? ` · ${application.academicTerm}` : ''}</p>
+      {application.academicCampus&&<p className="note">Sede académica: {campusLabel(application.academicCampus)}</p>}
       <div className="space-documents">{requiredDocuments(application.scholarshipType).map(item => {
         const record = recent(records, item.type); const enabled = (application.correctionTypes || []).includes(item.type); const canOpen = application.status === 'pending_review';
         return <div className="document-validation-item" key={item.type}><div className="space-document">

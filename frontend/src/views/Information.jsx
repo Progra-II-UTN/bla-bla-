@@ -1,8 +1,11 @@
+import {campusLabels} from '../models/campusCatalog';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
+import ScheduleHours from '../components/ScheduleHours';
 import '../styles/announcement.css';
+import {usePeriod,publicAnnouncement} from '../controllers/usePeriod';
 
 const contactEmail = import.meta.env.VITE_CONTACT_EMAIL?.trim();
 const templates = {
@@ -16,6 +19,7 @@ function NumberedStep({ number, title, children }) {
   return <div className="instruction-row"><span className="number">{String(number).padStart(2, '0')}</span><div><h3>{title}</h3>{children}</div></div>;
 }
 export function HowItWorks() {
+  const {data,error}=usePeriod();const p=data?.period;const announcement=publicAnnouncement(p);
   const [studentType, setStudentType] = useState('scholarship');
   const hasScholarship = studentType === 'scholarship';
   return <><Header /><main className="container-width guide-page inside">
@@ -24,9 +28,10 @@ export function HowItWorks() {
       <h1>Antes de comenzar</h1>
       <p className="guide-lead">Consulta los requisitos y prepara tus documentos para solicitar un préstamo tecnológico gratuito.</p>
       <p className="guide-disclaimer">Se da prioridad a estudiantes con beca socioeconómica vigente, sin excluir a quienes no la poseen.</p>
-      <div className="process-period" aria-label="Período de solicitudes">
-        <div className="process-period-heading"><span className="process-period-label">PERÍODO DE SOLICITUDES</span><span className="process-period-date">20 de octubre — 13 de diciembre de 2026</span></div>
-        <p className="process-period-note">Después de este período no se recibirán nuevas solicitudes.</p>
+      <div className="process-period" aria-label="Estado de la convocatoria" aria-live="polite">
+        <div className="process-period-heading"><span className="process-period-label">{error?'Convocatoria':!data?'Convocatoria':announcement.label}</span><span className="process-period-date">{error?'No se pudo consultar el estado.':!data?'Consultando fechas…':announcement.description}</span></div>
+        {announcement.phase&&p?.sites?.length>0&&<p className="process-period-note">Sedes participantes: {p.sites.map(s=>campusLabels[s]||s).join(' · ')}</p>}
+        {['delivery','returns'].includes(announcement.phase)&&<ScheduleHours title="Horarios de atención" schedule={p[announcement.phase]} showRange={false}/>}
       </div>
     </header>
     <section className="guide-section" aria-labelledby="student-type-title">

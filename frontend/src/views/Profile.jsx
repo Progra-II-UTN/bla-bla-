@@ -1,12 +1,17 @@
-import { useState } from 'react';
+import { useEffect,useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { saveProfile } from '../models/userModel';
 import { useAuth } from '../controllers/useAuth';
 import '../styles/profile.css';
+import {getApplications} from '../models/applicationModel';
+import {usePeriod,loanSchedule,isLoanActive,isPickupPending} from '../controllers/usePeriod';
+import ScheduleHours from '../components/ScheduleHours';
+import { ReturnNoticeDetails, useReturnNotices } from '../components/ReturnNotices';
 
 export default function Profile() {
   const { profile, user, refreshProfile } = useAuth();
   const navigate = useNavigate();
+  const {notices}=useReturnNotices();
   const [name, setName] = useState(profile?.name || user?.displayName || '');
   const [studentNumber, setStudentNumber] = useState(profile?.studentNumber || '');
   const [scholarshipType, setScholarshipType] = useState(profile?.scholarshipType || '');
@@ -15,6 +20,10 @@ export default function Profile() {
   const isStudent = !profile || profile.role === 'student';
   const isNew = isStudent && !profile?.scholarshipType;
   const locked = Boolean(profile?.scholarshipLocked);
+  const [loans,setLoans]=useState([]);const {data:periodData}=usePeriod();
+  useEffect(()=>{if(!isStudent||isNew||!profile)return;let alive=true,version=0;async function load(){const n=++version;try{const rows=await getApplications();if(alive&&n===version)setLoans(rows);}catch{if(alive&&n===version)setLoans([]);}}load();const timer=setInterval(load,30000);window.addEventListener('focus',load);return()=>{alive=false;clearInterval(timer);window.removeEventListener('focus',load);};},[isStudent,isNew,user?.uid]);
+  const loan=loans.find(isLoanActive)||loans.find(isPickupPending);
+  const timing=periodData&&loanSchedule(loan,periodData.period,periodData.today);
 
   async function save(event) {
     event.preventDefault();
@@ -47,7 +56,7 @@ export default function Profile() {
         ? <div className="profile-scholarship-locked">
             <p className="profile-email-label">Condición de beca</p>
             <p>{scholarshipLabel}</p>
-            <p className="note">Esta condición quedó registrada al enviar tu solicitud.</p>
+            <p className="note">No puedes modificar esta condición mientras tengas una solicitud o préstamo en curso.</p>
           </div>
         : <fieldset className="scholarship-fieldset">
             <legend>¿Cuentas con beca socioeconómica?</legend>
@@ -61,10 +70,13 @@ export default function Profile() {
                 <span>Sin beca socioeconómica</span>
               </label>
             </div>
-            <p className="note">Después de enviar una solicitud, esta condición no podrá modificarse.</p>
+            <p className="note">Una vez enviada la solicitud, esta condición quedará registrada hasta que finalice el trámite.</p>
           </fieldset>)}
       {error && <p role="alert" className="error">{error}</p>}
       <button className="primary-button" disabled={loading}>{loading ? 'Guardando...' : isNew ? 'Continuar' : 'Guardar cambios'}</button>
     </form>
+    {isStudent&&!isNew&&notices.length>0&&<ReturnNoticeDetails/>}
+    {isStudent&&timing&&!notices.length&&<ScheduleHours title={timing.mode==='returns'?'Horarios de devolución':'Horarios de entrega'} schedule={timing.schedule} academicTerm={timing.academicTerm}/>}
+    {isStudent&&!isNew&&timing?.mode==='returns'&&!notices.length&&<ReturnNoticeDetails showError/>}
   </div>;
 }

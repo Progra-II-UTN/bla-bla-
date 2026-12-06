@@ -59,9 +59,9 @@ export function safeRejection(type,error){
   }
   return safe.slice(0,100);
 }
-export const pendingRejectionsRef=uid=>db.collection('users').doc(uid).collection('documentObservations').doc('pending');
-export async function getPendingRejections(uid){
-  const snapshot=await pendingRejectionsRef(uid).get();
+export const pendingRejectionsRef=(uid,periodId)=>db.collection('users').doc(uid).collection('documentObservations').doc(`pending-${periodId}`);
+export async function getPendingRejections(uid,periodId){
+  const snapshot=await pendingRejectionsRef(uid,periodId).get();
   return snapshot.exists?snapshot.data().rejections||{}:{};
 }
 export function resolveRejection(previous){
@@ -69,8 +69,8 @@ export function resolveRejection(previous){
 }
 export async function rememberRejection(userId,applicationId,type,error,options={}){
   const issues=safeRejection(type,error);
-  if(!issues.length)return;
-  const ref=applicationId?db.collection('applications').doc(applicationId):pendingRejectionsRef(userId);
+  if(!issues.length||(!applicationId&&!options.periodId))return;
+  const ref=applicationId?db.collection('applications').doc(applicationId):pendingRejectionsRef(userId,options.periodId);
   await db.runTransaction(async tx=>{
     const snap=await tx.get(ref);
     if(applicationId){

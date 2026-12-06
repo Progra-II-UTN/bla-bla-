@@ -217,6 +217,15 @@ export async function inspectDocument(file,type,scholarshipType){
 export function validateInspectedDocument(inspected,context){
   const {type,pages,values}=inspected;
   if(type==='enrollment'){
+    // Check the term in the AVATAR student header before any layout fallback.
+    const rows=pages.flatMap(page=>page.rows);
+    const text=row=>norm(row.map(part=>part.text).join(' '));
+    const header=rows.findIndex(row=>/CARNET.*NOMBRE Y APELLIDOS.*CARRERA.*PLAN.*PERIODO/.test(text(row)));
+    const term=header<0?null:text(rows[header+1]||[]).match(/\b(I{1,3})\s*[-/]\s*(20\d{2})\b/);
+    const expected=context.period.academicTerm;
+    const [quarter,year]=expected.split('-');
+    if(!term)throw validationError([issue('term','enrollment_term_unreadable','No se pudo comprobar el cuatrimestre de la boleta. Adjunta la boleta original de AVATAR.')]);
+    if(`${term[1]}-${term[2]}`!==expected)throw validationError([issue('term','enrollment_term_mismatch',`La boleta de matrícula no corresponde al ${quarter} cuatrimestre de ${year}. Adjunta la boleta de ese cuatrimestre.`)]);
     if(pages.length!==1||Math.abs(pages[0].width-612)>3||pages[0].rotation!==0)return result('manual_review',['El documento requiere revisión.']);
     const {issues,manual}=validateEnrollmentRows(pages[0].rows,context.record,context.period);
     if(issues.length)throw validationError(issues);

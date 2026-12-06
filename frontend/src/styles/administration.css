@@ -13,7 +13,7 @@
 .admin-page .admin-stats .admin-stat strong { color: #1c1c1c; }
 
 /* Modal windows use the browser top layer; no scrolling to a detail panel. */
-.admin-page .admin-modal { position: fixed; inset: 0; margin: auto; width: min(680px,calc(100% - 32px)); max-width: none; max-height: calc(100dvh - 48px); box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line,#ddd); border-radius: 12px; padding: clamp(20px,4vw,34px); color: var(--ink,#253644); background: #fafaf8; box-shadow: 0 20px 70px #25364426; }
+.admin-modal { position: fixed; inset: 0; margin: auto; width: min(680px,calc(100% - 32px)); max-width: none; max-height: calc(100dvh - 48px); box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line,#ddd); border-radius: 12px; padding: clamp(20px,4vw,34px); color: var(--ink,#253644); background: #fafaf8; box-shadow: 0 20px 70px #25364426; }
 .admin-modal::backdrop { background: rgba(37,54,68,.40); backdrop-filter: blur(3px); }
 .admin-modal[open] { animation: admin-modal-in .16s ease-out; }
 .admin-modal .admin-detail,.admin-modal .admin-editor { border: 0; margin: 0; padding: 0; max-width: none; }
@@ -21,3 +21,27 @@
 .admin-modal .admin-section-heading { margin-bottom: 6px; }
 @keyframes admin-modal-in { from { opacity: 0; } to { opacity: 1; } }
 @media(prefers-reduced-motion:reduce){.admin-modal[open]{animation:none;}}
+
+/* Inventory: search on its own row, campus and status side by side. */
+.admin-page .inventory-filters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 18px; }
+.admin-page .inventory-filters input { grid-column:1/-1; min-width:0; }
+.admin-page .inventory-filters select { min-width:0; width:100%; }
+/* Shared close action for view, edit and create dialogs. */
+.admin-modal-close { position:absolute; top:14px; right:14px; display:grid; place-items:center; width:42px; height:42px; padding:0; border:0; border-radius:6px; background:transparent; color:var(--ink,#253644); cursor:pointer; }
+.admin-modal-close svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; }
+.admin-modal-close:hover:not(:disabled) { background:#edf0ee; }
+.admin-modal-close:focus-visible { outline:2px solid var(--ink,#253644); outline-offset:2px; }
+.admin-modal-close:disabled { opacity:.45; cursor:default; }
+.admin-modal .admin-section-heading { padding-right:42px; min-height:32px; }
+@media(max-width:480px){.admin-page .inventory-filters{grid-template-columns:1fr}.admin-modal-close{top:8px;right:8px}}
+
+/* Verification is distinct from access and profile completion. */
+.admin-stats.verification-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+.admin-user-actions{display:flex;gap:12px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
+.admin-verification{display:grid;gap:12px;border-top:1px solid var(--line,#ddd);padding-top:15px}
+.admin-verification h3{font-size:1rem;font-weight:600;margin:0}
+.admin-verification label{display:grid;gap:5px;font-size:.8rem}
+.admin-verification .admin-verification-confirm{display:flex;gap:8px;align-items:flex-start}
+.admin-verification-confirm input{margin-top:3px;flex-shrink:0}
+.admin-modal .admin-user-editor{margin-top:18px;padding-top:18px;border-top:1px solid var(--line,#ddd)}
+@media(max-width:700px){.admin-stats.verification-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}

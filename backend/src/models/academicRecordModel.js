@@ -1,3 +1,4 @@
+import { readPeriodCalendar } from './periodModel.js';
 import { readJson } from '../config/r2.js';
 import { isInstitutionalEmail } from '../validators/inputValidator.js';
 
@@ -24,9 +25,7 @@ export async function findAcademicRecord(email = '', uid = '') {
   return record;
 }
 export async function getAcademicCalendar() {
-  const calendar = await academicJson(process.env.APPLICATION_PERIODS_KEY || 'simulation/application-periods.json');
-  if (!Array.isArray(calendar?.periods) || !Array.isArray(calendar?.academicTerms)) throw academicUnavailable();
-  return calendar;
+  return readPeriodCalendar();
 }
 export async function getAcademicConfiguration() {
   const [catalog, calendar] = await Promise.all([

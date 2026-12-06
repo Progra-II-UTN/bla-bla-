@@ -4,6 +4,7 @@ import { auth } from '../services/firebase';
 import { useAuth } from '../controllers/useAuth';
 import { useState } from 'react';
 import Brand from './Brand';
+import { ReturnNoticeProvider, ReturnNoticeBanner } from './ReturnNotices';
 
 const navigation = {
   student: [
@@ -75,6 +76,6 @@ export default function PrivateLayout() {
     <aside className="sidebar"><Link to="/" className="no-underline"><Brand /></Link>
       <nav className="portal-navigation" aria-label="Menú del portal">{(navigation[profile.role] || navigation.student).map(item => <NavLink key={item.path} end={item.path === '/app'} to={item.path}>{item.title}</NavLink>)}</nav>
       <div className="sidebar-user"><p className="mb-1">{profile.name}</p><small className="text-muted">{roleLabel}</small><button type="button" onClick={logout}>Cerrar sesión</button>{logoutError && <p role="alert" className="error">{logoutError}</p>}</div>
-    </aside><main className="private-content"><Outlet /></main>
+    </aside><main className="private-content">{profile.role==='student'?<ReturnNoticeProvider key={user.uid} uid={user.uid}><ReturnNoticeBanner/><Outlet/></ReturnNoticeProvider>:<Outlet/>}</main>
   </div>;
 }

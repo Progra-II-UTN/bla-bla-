@@ -1,31 +1,22 @@
-import { Link } from 'react-router-dom';
-import { useAuth } from '../controllers/useAuth';
-import { useApplications } from '../controllers/useApplications';
-import { applicationStatus } from '../models/loanLabels';
+import {useState} from 'react';
+import {Link} from 'react-router-dom';
+import {useAuth} from '../controllers/useAuth';
+import {useApplications} from '../controllers/useApplications';
+import {applicationStatus} from '../models/loanLabels';
+import {termLabel} from '../models/periodPresentation';
+import {campusLabel} from '../models/campusCatalog';
+import {availableTerms,filterHistory,recordTerm,recordState} from '../models/workHistory';
 import '../styles/loan.css';
-
-function timestamp(item) {
-  const seconds = item.submittedAt?.seconds ?? item.submittedAt?._seconds ?? item.createdAt?.seconds ?? item.createdAt?._seconds;
-  return seconds ? new Date(seconds * 1000).toLocaleDateString('es-CR') : '';
-}
-export default function Applications() {
-  const { profile } = useAuth();
-  const { applications, error, loading } = useApplications();
-  const student = profile?.role === 'student';
-  const ordered = [...applications].reverse();
-  return <div className="loan-flow student-space">
-    <p className="micro">SEGUIMIENTO</p>
-    <h1>{student ? 'Mis solicitudes' : 'Solicitudes recibidas'}</h1>
-    <p className="secondary-text">{student ? 'Consultá el avance de tu trámite.' : 'Consultá y revisá los expedientes enviados.'}</p>
-    {loading && <p className="note">Cargando...</p>}
-    {error && <p role="alert" className="error">{error}</p>}
-    {!loading && !error && !ordered.length && <div className="space-next"><p>Todavía no hay solicitudes.</p><Link className="simple-link" to="/app/presentar">Subir documentos</Link></div>}
-    <div className="space-list">
-      {ordered.map((application, index) => <div className="space-request" key={application.id}>
-        <div><strong>{student ? `Solicitud ${ordered.length - index}` : application.applicantName || 'Solicitud de préstamo'}</strong><small>{timestamp(application) || 'En preparación'}</small></div>
-        <span>{applicationStatus(application.status)}</span>
-        <Link className="simple-link" to={student ? application.status === 'pending_documents' || (application.correctionTypes || []).length ? `/app/presentar?application=${encodeURIComponent(application.id)}` : '/app/support' : `/app/review/${encodeURIComponent(application.id)}`}>{student ? application.status === 'pending_documents' ? 'Completar' : (application.correctionTypes || []).length ? 'Corregir' : 'Ayuda' : 'Revisar'}</Link>
-      </div>)}
-    </div>
-  </div>;
+import '../styles/periods.css';
+function timestamp(item){const v=item.submittedAt||item.createdAt;const seconds=v?.seconds??v?._seconds;return seconds?new Date(seconds*1000).toLocaleDateString('es-CR',{timeZone:'America/Costa_Rica'}):'';}
+export default function Applications(){
+ const {profile}=useAuth();const {applications,error,loading}=useApplications();
+ const [term,setTerm]=useState('all'),[scope,setScope]=useState('pending');
+ const admin=profile?.role==='administrator';const source=applications||[];
+ const rows=filterHistory([...source].reverse(),term,scope);
+ return <section className="dashboard-content staff-history"><h1>Solicitudes recibidas</h1><p className="secondary-text">Gestiona los expedientes pendientes y consulta el historial de convocatorias.</p>
+ <div className="staff-history-filters"><label>Cuatrimestre<select value={term} onChange={e=>setTerm(e.target.value)}><option value="all">Todos los cuatrimestres</option>{availableTerms(source).map(t=><option value={t} key={t}>{termLabel(t)}</option>)}{source.some(a=>!recordTerm(a))&&<option value="unknown">Sin cuatrimestre registrado</option>}</select></label><label>Estado<select value={scope} onChange={e=>setScope(e.target.value)}><option value="pending">Pendientes</option><option value="completed">Finalizadas</option>{admin&&<option value="draft">Sin enviar</option>}<option value="all">Todos</option></select></label></div>
+ {loading&&<p className="note">Consultando solicitudes…</p>}{error&&<p role="alert" className="error">{error}</p>}
+ {!loading&&!error&&(!rows.length?<p className="secondary-text">No hay solicitudes para esta selección.</p>:<div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Estudiante</th><th>Cuatrimestre</th><th>Sede</th><th>Estado</th><th></th></tr></thead><tbody>{rows.map(a=><tr key={a.id}><td>{a.applicantName||'Estudiante'}<small>{timestamp(a)}</small></td><td>{recordTerm(a)?termLabel(recordTerm(a)):'Sin registrar'}</td><td>{campusLabel(a.academicCampus)}</td><td>{applicationStatus(a.status)}</td><td><Link className="simple-link" to={`/app/review/${encodeURIComponent(a.id)}`}>{recordState(a)==='pending'?'Revisar':'Ver'}</Link></td></tr>)}</tbody></table></div>)}
+ </section>;
 }

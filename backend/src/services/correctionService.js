@@ -1,26 +1,16 @@
 import admin from 'firebase-admin';
 import { db, serverTimestamp } from '../config/firebase.js';
-import { getApplication } from '../models/applicationModel.js';
 import { DOCUMENT_TYPES } from '../validators/inputValidator.js';
-
-export async function changeCorrection(applicationId, type, enabled) {
-  if (!DOCUMENT_TYPES.includes(type) || typeof enabled !== 'boolean') {
-    throw Object.assign(new Error('Invalid document correction.'), { status: 400 });
-  }
-  const reference = db.collection('applications').doc(applicationId);
-  const snapshot = await getApplication(applicationId);
-  if (!snapshot.exists) throw Object.assign(new Error('Application not found.'), { status: 404 });
-  if (snapshot.data().status !== 'pending_review') {
-    throw Object.assign(new Error('Corrections are only available while the request is under review.'), { status: 409 });
-  }
-  if (type === 'socioeconomic_support' && snapshot.data().scholarshipType !== 'nonScholarship') {
-    throw Object.assign(new Error('Document not applicable.'), { status: 400 });
-  }
-  await reference.update({
-    correctionTypes: enabled
-      ? admin.firestore.FieldValue.arrayUnion(type)
-      : admin.firestore.FieldValue.arrayRemove(type),
-    updatedAt: serverTimestamp()
+import { canSupervise,initialConfiguration,fail } from '../validators/periodRules.js';
+export async function changeCorrection(applicationId,type,enabled,uid,role){
+  if(!DOCUMENT_TYPES.includes(type)||typeof enabled!=='boolean')throw fail('Corrección no válida.');
+  const ref=db.collection('applications').doc(applicationId);
+  return db.runTransaction(async tx=>{
+    const a=await tx.get(ref),c=await tx.get(db.collection('applicationPeriods').doc('configuration')),actor=await tx.get(db.collection('users').doc(uid));
+    if(!actor.exists||!actor.data().active||actor.data().role!==role||!['supervisor','administrator'].includes(role))throw fail('Acceso no autorizado.',403);
+    if(!a.exists||role==='supervisor'&&!canSupervise(a.data(),c.exists?c.data():initialConfiguration(),uid))throw fail('Solicitud no encontrada.',404);
+    if(a.data().status!=='pending_review')throw fail('La solicitud no se encuentra pendiente de revisión.',409);
+    if(type==='socioeconomic_support'&&a.data().scholarshipType!=='nonScholarship')throw fail('Documento no aplicable.');
+    tx.update(ref,{correctionTypes:enabled?admin.firestore.FieldValue.arrayUnion(type):admin.firestore.FieldValue.arrayRemove(type),updatedAt:serverTimestamp()});return {type,enabled};
   });
-  return { type, enabled };
 }

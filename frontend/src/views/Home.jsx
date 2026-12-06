@@ -3,6 +3,7 @@ import Header from '../components/Header';
 import Footer from '../components/Footer';
 import PhotoCarousel from '../components/PhotoCarousel';
 import '../styles/announcement.css';
+import {usePeriod,publicAnnouncement} from '../controllers/usePeriod';
 
 const steps = [
   ['01', 'Consulta las instrucciones', 'Identifica los documentos según tu condición de beca.'],
@@ -11,13 +12,15 @@ const steps = [
 ];
 
 export default function Home() {
+  const {data,error}=usePeriod();const p=data?.period;
+  const announcement=publicAnnouncement(p);
   return (
     <div className="home-shell">
       <Header />
-      <aside className="announcement-bar" aria-label="Convocatoria de préstamo de equipos">
+      <aside className="announcement-bar" aria-label="Convocatoria de préstamo de equipos" aria-live="polite">
         <div className="container-width announcement-content">
-          <span className="announcement-label"><span className="announcement-marker" aria-hidden="true" />PERÍODO DE SOLICITUDES</span>
-          <span className="announcement-dates">Del 20 de octubre al 13 de diciembre de 2026</span>
+          <span className="announcement-label"><span className="announcement-marker" aria-hidden="true" />{!data||error?'Convocatoria':announcement.label}</span>
+          <span className="announcement-dates">{error?'Consulta nuevamente más tarde.':!data?'Consultando fechas…':announcement.description}</span>
           <Link className="announcement-link" to="/how-it-works"><span className="announcement-info-icon" aria-hidden="true">i</span> Ver proceso</Link>
         </div>
       </aside>

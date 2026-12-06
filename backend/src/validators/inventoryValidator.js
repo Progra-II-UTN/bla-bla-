@@ -1,3 +1,4 @@
+import { canonicalCampus } from './campusCatalog.js';
 export const inventoryStates = ['available','reserved','loaned','maintenance','out_of_service'];
 export const manualStates = ['available','maintenance','out_of_service'];
 const fail = message => Object.assign(new Error(message), {status:400});
@@ -21,8 +22,10 @@ export function equipmentInput(input,{initial=false}={}){
   if(!['good','excellent','fair','damaged'].includes(condition))throw fail('Selecciona la condición del equipo.');
   if(status==='available'&&!['good','excellent','fair'].includes(condition))throw fail('Un equipo dañado no puede estar disponible.');
   if(!['SSD','HDD'].includes(input.storageType))throw fail('Selecciona el tipo de almacenamiento.');
+  const campus=canonicalCampus(text(input.campus,'sede',80));
+  if(!campus)throw fail('Selecciona una sede válida de la UTN.');
   const accessories=input.accessories;
   if(!accessories||['charger','case','mouse'].some(k=>typeof accessories[k]!=='boolean'))throw fail('Revisa los accesorios.');
   if(status==='available'&&!accessories.charger)throw fail('Un equipo disponible debe incluir su cargador.');
-  return {assetCode,serialNumber,brand:text(input.brand,'marca',60),model:text(input.model,'modelo',100),deviceType:'laptop',processor:text(input.processor,'procesador',100),ramGB:integer(input.ramGB,'memoria RAM',2,128),storageGB:integer(input.storageGB,'almacenamiento',32,8192),storageType:input.storageType,campus:text(input.campus,'sede',80),condition,status,reason:status==='available'?'':reason,accessories:{charger:accessories.charger,case:accessories.case,mouse:accessories.mouse},notes:text(input.notes??'','observaciones',500,false)};
+  return {assetCode,serialNumber,brand:text(input.brand,'marca',60),model:text(input.model,'modelo',100),deviceType:'laptop',processor:text(input.processor,'procesador',100),ramGB:integer(input.ramGB,'memoria RAM',2,128),storageGB:integer(input.storageGB,'almacenamiento',32,8192),storageType:input.storageType,campus,condition,status,reason:status==='available'?'':reason,accessories:{charger:accessories.charger,case:accessories.case,mouse:accessories.mouse},notes:text(input.notes??'','observaciones',500,false)};
 }

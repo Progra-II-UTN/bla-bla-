@@ -13,6 +13,7 @@ import Support from './views/Support';
 import ReviewApplication from './views/ReviewApplication';
 import Placeholder from './views/Placeholder';
 import Inventory from './views/Inventory';
+import StaffWork from './views/StaffWork';
 import Users from './views/Users';
 import ScrollToTop from './components/ScrollToTop';
 
@@ -59,7 +60,7 @@ function Application() {
         <Route path="messages" element={<Navigate to="/app/support" replace />} />
         <Route path="inventory" element={<RoleOnly roles={['administrator','supervisor']}><Inventory /></RoleOnly>} />
         <Route path="users" element={<RoleOnly roles={['administrator']}><Users /></RoleOnly>} />
-        <Route path="deliveries" element={<RoleOnly roles={['delivery']}><Placeholder title="Entregas" description="Aquí se registrarán la entrega, revisión y devolución de activos." /></RoleOnly>} />
+        <Route path="deliveries" element={<RoleOnly roles={['delivery']}><StaffWork standalone/></RoleOnly>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
